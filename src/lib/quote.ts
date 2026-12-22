@@ -3,6 +3,30 @@ export interface Settings {
   mapKey: string;
 }
 
+export const GOONG_MAP_TILES_KEY = 'GATheh36sM9WfrQuZL8f6VZ2ka2OU6atgZq5EZv0';
+export const GOONG_MAP_STYLE_URL = `https://tiles.goong.io/assets/goong_map_web.json?api_key=${GOONG_MAP_TILES_KEY}`;
+
+export interface Place {
+  name: string;
+  shortName: string;
+  lng: number;
+  lat: number;
+}
+
+export const PLACES: Place[] = [
+  { name: 'Bình Xuyên', shortName: 'Bình Xuyên', lng: 105.883, lat: 21.317 },
+  { name: 'Vĩnh Yên', shortName: 'Vĩnh Yên', lng: 105.6, lat: 21.305 },
+  { name: 'Phúc Yên', shortName: 'Phúc Yên', lng: 105.9083, lat: 21.3147 },
+  { name: 'KCN Thăng Long 3', shortName: 'KCN Thăng Long 3', lng: 105.885, lat: 21.33 },
+  { name: 'Sân bay Nội Bài', shortName: 'Nội Bài', lng: 105.7872, lat: 21.2212 },
+  { name: 'Mỹ Đình', shortName: 'Mỹ Đình', lng: 105.7761, lat: 21.0128 },
+  { name: 'Cầu Giấy', shortName: 'Cầu Giấy', lng: 105.783, lat: 21.0283 },
+];
+
+export function getPlace(name: string): Place | undefined {
+  return PLACES.find((p) => p.name === name);
+}
+
 const STORAGE_KEY = 'ghepxanh_goong_settings';
 
 export function loadSettings(): Settings {

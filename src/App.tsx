@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Settings as SettingsIcon, Sparkles, Star, Download, Zap, MapPin } from 'lucide-react';
-import MapView, { getPlace } from './components/MapView';
+import MapView from './components/MapView';
+import MapErrorBoundary from './components/MapErrorBoundary';
+import { getPlace } from './lib/quote';
 import PlaceInput, { SwapButton } from './components/PlaceInput';
 import StopsEditor from './components/StopsEditor';
 import SettingsModal from './components/SettingsModal';
@@ -284,7 +286,9 @@ export default function App() {
           <>
             {/* Map */}
             <section className="relative h-[38vh] min-h-[240px] max-h-[340px] shadow-md">
-              <MapView pickup={pickup} dropoff={dropoff} stops={filledStops} />
+              <MapErrorBoundary>
+                <MapView pickup={pickup} dropoff={dropoff} stops={filledStops} />
+              </MapErrorBoundary>
             </section>
 
         {/* Route card */}
