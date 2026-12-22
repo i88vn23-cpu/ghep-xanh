@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Settings as SettingsIcon, Sparkles, Star, Download } from 'lucide-react';
+import { Settings as SettingsIcon, Sparkles, Star, Download, Zap, MapPin } from 'lucide-react';
 import MapView, { getPlace } from './components/MapView';
 import PlaceInput, { SwapButton } from './components/PlaceInput';
 import StopsEditor from './components/StopsEditor';
@@ -605,24 +605,26 @@ export default function App() {
 
         {/* premium experience card */}
         <section className="px-3 mt-4">
-          <div className="relative overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-white via-sky-50 to-cyan-50 p-4 shadow-sm">
-            <div className="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-sky-100/70" />
+          <div className="relative overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-white via-sky-50 to-cyan-50 p-2.5 shadow-sm">
+            <div className="absolute -right-8 -top-8 h-20 w-20 rounded-full bg-sky-100/70" />
             <div className="relative">
-              <h2 className="text-center text-base font-extrabold tracking-tight text-slate-800">
+              <h2 className="text-center text-[13px] font-extrabold tracking-tight text-slate-800">
                 TRẢI NGHIỆM CHUYẾN ĐI 5 SAO
               </h2>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                <div className="flex items-start gap-2 rounded-xl bg-white/80 px-3 py-2.5">
-                  <span className="mt-0.5 text-amber-500">★</span>
-                  <p className="text-[12px] font-medium leading-snug text-slate-600">
-                    Êm ái thư thái, cảm giác thoải mái
-                  </p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <div className="rounded-xl bg-white p-2.5 text-center shadow-sm ring-1 ring-emerald-100/80">
+                  <span className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                    <Zap className="h-4 w-4" />
+                  </span>
+                  <p className="mt-1.5 text-[12px] font-bold leading-tight text-slate-800">Xe điện êm ái</p>
+                  <p className="mt-0.5 text-[11px] leading-tight text-slate-500">Không mùi, thư thái</p>
                 </div>
-                <div className="flex items-start gap-2 rounded-xl bg-white/80 px-3 py-2.5">
-                  <span className="mt-0.5 text-sky-600">▣</span>
-                  <p className="text-[12px] font-medium leading-snug text-slate-600">
-                    Công nghệ hiện đại, an toàn vượt trội
-                  </p>
+                <div className="rounded-xl bg-white p-2.5 text-center shadow-sm ring-1 ring-sky-100/80">
+                  <span className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-sky-50 text-sky-600">
+                    <MapPin className="h-4 w-4" />
+                  </span>
+                  <p className="mt-1.5 text-[12px] font-bold leading-tight text-slate-800">Đón trả tận nơi</p>
+                  <p className="mt-0.5 text-[11px] leading-tight text-slate-500">Đúng giờ, an toàn</p>
                 </div>
               </div>
             </div>
