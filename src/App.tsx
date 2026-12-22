@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Settings as SettingsIcon, Sparkles, Star, Download, Zap, MapPin } from 'lucide-react';
-import MapView from './components/MapView';
-import MapErrorBoundary from './components/MapErrorBoundary';
-import { getPlace } from './lib/quote';
+import { Settings as SettingsIcon, Sparkles, Star, Download, Zap, MapPin, CheckCircle2, Phone } from 'lucide-react';
+import StaticMapView from './components/StaticMapView';
+import { fetchPlaceCoordinates, fetchRoute, type GoongPoint } from './lib/goong';
+import { getPlace, GOONG_MAP_TILES_KEY } from './lib/quote';
 import PlaceInput, { SwapButton } from './components/PlaceInput';
 import StopsEditor from './components/StopsEditor';
 import SettingsModal from './components/SettingsModal';
@@ -20,8 +20,6 @@ import {
   formatVnd,
   formatDuration,
   formatDateTimeVi,
-  estimateMultiStopDistanceKm,
-  estimateDurationMin,
   todayLocalStr,
   type Settings,
   type Need,
@@ -69,6 +67,13 @@ export default function App() {
   const [showIosGuide, setShowIosGuide] = useState(false);
   const [showFavBar, setShowFavBar] = useState(false);
   const [favSaved, setFavSaved] = useState(false);
+  const [pickupPoint, setPickupPoint] = useState<GoongPoint | null>(null);
+  const [dropoffPoint, setDropoffPoint] = useState<GoongPoint | null>(null);
+  const [stopPoints, setStopPoints] = useState<GoongPoint[]>([]);
+  const [routePolyline, setRoutePolyline] = useState('');
+  const [routeLoading, setRouteLoading] = useState(false);
+  const [goongRoute, setGoongRoute] = useState<{ distanceKm: number; durationMin: number } | null>(null);
+  const [showSuccess, setShowSuccess] = useState(false);
   const { canInstall, isIos, alreadyStandalone, triggerInstall } = useInstallPrompt();
 
   useEffect(() => {
@@ -92,23 +97,68 @@ export default function App() {
     dropoff === 'Sân bay Nội Bài' ||
     filledStops.includes('Sân bay Nội Bài');
 
-  const distanceKm = useMemo(() => {
-    if (!pickup.trim() || !dropoff.trim()) return null;
-    const known =
-      from && to && from !== to
-        ? estimateMultiStopDistanceKm([pickup, ...filledStops, dropoff])
-        : null;
-    if (known !== null) return known;
-    if (pickup.trim() && dropoff.trim() && settings.apiKey) return null; // will come from Goong later
-    return 45;
-  }, [pickup, dropoff, from, to, filledStops, settings.apiKey]);
+  const apiKey = settings.apiKey || GOONG_MAP_TILES_KEY;
 
-  const durationMin = distanceKm !== null ? estimateDurationMin(distanceKm) : null;
+  // Fetch real coordinates + route from Goong whenever both endpoints change
+  useEffect(() => {
+    const p = pickup.trim();
+    const d = dropoff.trim();
+    if (!p || !d || !apiKey) {
+      setPickupPoint(null);
+      setDropoffPoint(null);
+      setStopPoints([]);
+      setRoutePolyline('');
+      setGoongRoute(null);
+      return;
+    }
+    let cancelled = false;
+    setRouteLoading(true);
+    (async () => {
+      const descs = [p, ...filledStops, d];
+      const coords = await fetchPlaceCoordinates(descs, apiKey);
+      if (cancelled) return;
+      const pickupCoord = coords[0];
+      const dropoffCoord = coords[coords.length - 1];
+      const stopCoords = coords.slice(1, -1);
+      setPickupPoint(pickupCoord?.point ?? null);
+      setDropoffPoint(dropoffCoord?.point ?? null);
+      setStopPoints(stopCoords.map((c) => c!.point).filter(Boolean));
+      if (pickupCoord && dropoffCoord) {
+        const route = await fetchRoute(
+          pickupCoord.point,
+          dropoffCoord.point,
+          stopCoords.map((c) => c!.point),
+          apiKey
+        );
+        if (cancelled) return;
+        if (route) {
+          setRoutePolyline(route.polyline);
+          setGoongRoute({ distanceKm: route.distanceKm, durationMin: route.durationMin });
+        } else {
+          setRoutePolyline('');
+          setGoongRoute(null);
+        }
+      } else {
+        setRoutePolyline('');
+        setGoongRoute(null);
+      }
+      setRouteLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickup, dropoff, JSON.stringify(filledStops), apiKey]);
+
+  const distanceKm = goongRoute?.distanceKm ?? null;
+  const durationMin = goongRoute?.durationMin ?? null;
 
   const quote = useMemo(() => {
     if (distanceKm === null) return null;
     return calcQuote({ distanceKm, need, involvesNoiBai, stopCount: filledStops.length });
   }, [distanceKm, need, involvesNoiBai, filledStops.length]);
+
+  const phoneDigits = phone.replace(/\D/g, '');
 
   useEffect(() => {
     if (quote && pickup.trim() && dropoff.trim()) {
@@ -134,10 +184,23 @@ export default function App() {
     setShowSettings(false);
   };
 
-  const ready = Boolean(pickup.trim() && dropoff.trim() && phone.trim().length >= 9);
+  const ready = Boolean(pickup.trim() && dropoff.trim() && phoneDigits.length >= 10);
 
   const book = async () => {
-    if (!ready || !quote || distanceKm === null) return;
+    setBookError('');
+    if (!pickup.trim()) {
+      setBookError('Vui lòng nhập Điểm đón trước khi đặt xe.');
+      return;
+    }
+    if (!dropoff.trim()) {
+      setBookError('Vui lòng nhập Điểm đến trước khi đặt xe.');
+      return;
+    }
+    if (phoneDigits.length < 10) {
+      setBookError('Số điện thoại chưa đúng (cần đủ 10 số).');
+      return;
+    }
+    if (!quote || distanceKm === null) return;
     setSubmitting(true);
     setBookError('');
     try {
@@ -171,6 +234,7 @@ export default function App() {
       });
       if (error) throw error;
       savePhone(phone.trim());
+      setShowSuccess(true);
       const record: TripRecord = {
         id: crypto.randomUUID(),
         pickup: pickup.trim(),
@@ -195,16 +259,18 @@ export default function App() {
       setFavSaved(false);
       setSubmitted(true);
       setTimeout(() => setSubmitted(false), 3000);
-    } catch (e) {
+    } catch {
       setBookError('Không gửi được đơn. Vui lòng thử lại hoặc gửi qua Zalo.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const memberCode = phone
-    ? 'GX' + phone.replace(/\D/g, '').slice(-8).padStart(8, '0')
+  const memberCode = phoneDigits
+    ? 'GX' + phoneDigits.slice(-8).padStart(8, '0')
     : '';
+
+  const zaloConfirmUrl = `https://zalo.me/0969868120`;
 
   const saveAsFavorite = (label: FavoriteLabel) => {
     if (!pickup.trim() || !dropoff.trim()) return;
@@ -255,7 +321,7 @@ export default function App() {
               <h1 className="font-extrabold text-lg leading-none tracking-tight">
                 GHÉP <span className="text-amber-300">XANH</span>
               </h1>
-              <p className="text-[10.5px] text-white/90 mt-1 truncate">
+              <p className="text-[10px] text-white/90 mt-1 truncate">
                 Ghép ghế bao xe – Chở che hàng hóa
               </p>
             </div>
@@ -286,9 +352,17 @@ export default function App() {
           <>
             {/* Map */}
             <section className="relative h-[38vh] min-h-[240px] max-h-[340px] shadow-md">
-              <MapErrorBoundary>
-                <MapView pickup={pickup} dropoff={dropoff} stops={filledStops} />
-              </MapErrorBoundary>
+              <StaticMapView
+                pickupPoint={pickupPoint}
+                dropoffPoint={dropoffPoint}
+                stopPoints={stopPoints}
+                polyline={routePolyline}
+              />
+              {routeLoading && (
+                <div className="absolute bottom-2 left-2 bg-white/90 text-[10px] font-medium text-sky-600 px-2 py-1 rounded-full shadow-sm border border-sky-200 z-10">
+                  Đang tính khoảng cách...
+                </div>
+              )}
             </section>
 
         {/* Route card */}
@@ -678,6 +752,32 @@ export default function App() {
       )}
 
       <IosGuideModal open={showIosGuide} onClose={() => setShowIosGuide(false)} />
+
+      {showSuccess && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl p-5 max-w-sm w-full text-center space-y-3">
+            <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
+            <h3 className="text-lg font-extrabold text-slate-800">Đặt xe thành công!</h3>
+            <p className="text-[13px] text-slate-500 leading-relaxed">
+              Chúng tôi đã nhận được yêu cầu của bạn. Nhấn nút bên dưới để nhắn tin nhanh cho nhân viên qua Zalo.
+            </p>
+            <a
+              href={zaloConfirmUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-slate-900 font-bold text-sm shadow-lg shadow-amber-400/40 active:scale-[0.98] transition"
+            >
+              <Phone className="w-4.5 h-4.5" /> Nhắn Zalo 0969.868.120
+            </a>
+            <button
+              onClick={() => setShowSuccess(false)}
+              className="w-full h-11 rounded-xl bg-slate-100 text-slate-600 font-semibold text-sm hover:bg-slate-200 active:scale-[0.98] transition"
+            >
+              Đóng
+            </button>
+          </div>
+        </div>
+      )}
 
       <SettingsModal
         open={showSettings}

@@ -192,8 +192,10 @@ export default function PlaceInput({
           {visibleSuggestions.map((suggestion) => (
             <button
               key={suggestion.description}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => pick(suggestion)}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                pick(suggestion);
+              }}
               className="w-full flex items-start gap-2.5 px-3.5 py-3 text-left border-b border-slate-100 last:border-b-0 hover:bg-sky-50 active:bg-sky-100"
             >
               <MapPin className="w-4 h-4 text-sky-500 shrink-0 mt-0.5" />

@@ -4,7 +4,6 @@ export interface Settings {
 }
 
 export const GOONG_MAP_TILES_KEY = 'GATheh36sM9WfrQuZL8f6VZ2ka2OU6atgZq5EZv0';
-export const GOONG_MAP_STYLE_URL = `https://tiles.goong.io/assets/goong_map_web.json?api_key=${GOONG_MAP_TILES_KEY}`;
 
 export interface Place {
   name: string;
