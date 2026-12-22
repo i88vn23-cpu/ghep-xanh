@@ -1,0 +1,14 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.route-dash {
+  animation: dash-move 1.2s linear infinite;
+}
+
+@keyframes dash-move {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+
