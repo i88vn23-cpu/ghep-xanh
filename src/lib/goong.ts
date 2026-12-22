@@ -13,6 +13,15 @@ interface PlaceDetailResponse {
   status?: string;
 }
 
+async function placeDetail(placeId: string, apiKey: string): Promise<GoongPoint | null> {
+  const params = new URLSearchParams({ place_id: placeId, api_key: apiKey });
+  const res = await fetch(`https://rsapi.goong.io/place/detail?${params.toString()}`);
+  const data: PlaceDetailResponse = await res.json();
+  const loc = data?.result?.geometry?.location;
+  if (!loc || typeof loc.lat !== 'number' || typeof loc.lng !== 'number') return null;
+  return { lat: loc.lat, lng: loc.lng };
+}
+
 interface DirectionResponse {
   routes?: Array<{
     overview_polyline?: { points?: string };
@@ -54,16 +63,25 @@ async function geocodeAddress(address: string, apiKey: string): Promise<GoongPoi
   return { lat: loc.lat, lng: loc.lng };
 }
 
+export interface PlaceEntry {
+  description: string;
+  placeId?: string;
+}
+
 export async function fetchPlaceCoordinates(
-  descriptions: string[],
+  entries: PlaceEntry[],
   apiKey: string
 ): Promise<(PlaceCoord | null)[]> {
   return Promise.all(
-    descriptions.map(async (desc) => {
-      const trimmed = desc.trim();
+    entries.map(async (entry) => {
+      const trimmed = entry.description.trim();
       if (!trimmed || !apiKey) return null;
       try {
-        const point = await geocodeAddress(trimmed, apiKey);
+        // place_id from a picked suggestion resolves via Place Detail;
+        // free-typed text falls back to Geocode.
+        const point = entry.placeId
+          ? (await placeDetail(entry.placeId, apiKey)) ?? (await geocodeAddress(trimmed, apiKey))
+          : await geocodeAddress(trimmed, apiKey);
         return point ? { description: trimmed, point } : null;
       } catch {
         return null;

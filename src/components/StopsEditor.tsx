@@ -7,7 +7,7 @@ interface StopsEditorProps {
   apiKey: string;
   onAdd: () => void;
   onRemove: (index: number) => void;
-  onChange: (index: number, value: string) => void;
+  onChange: (index: number, value: string, placeId?: string) => void;
 }
 
 export default function StopsEditor({ stops, max, apiKey, onAdd, onRemove, onChange }: StopsEditorProps) {
@@ -26,7 +26,7 @@ export default function StopsEditor({ stops, max, apiKey, onAdd, onRemove, onCha
               label={`Điểm dừng ${i + 1}`}
               icon="dropoff"
               value={stop}
-              onChange={(v) => onChange(i, v)}
+              onChange={(v, placeId) => onChange(i, v, placeId)}
               placeholder="Thêm điểm dừng (đón/trả thêm)"
               dotColor="text-amber-500"
               apiKey={apiKey}

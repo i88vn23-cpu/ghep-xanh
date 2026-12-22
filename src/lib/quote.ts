@@ -3,7 +3,10 @@ export interface Settings {
   mapKey: string;
 }
 
+// MapTiles Key (Loại 2): chỉ dùng hiển thị bản đồ (Static Map / map view)
 export const GOONG_MAP_TILES_KEY = 'GATheh36sM9WfrQuZL8f6VZ2ka2OU6atgZq5EZv0';
+// REST API Key (Loại 1): Place Autocomplete, Place Detail, Geocode, Direction
+export const GOONG_REST_API_KEY = 'rv0CEK9z5qAbrsNcUsZUiuew6CqVLQ1v10kdoeFC';
 
 export interface Place {
   name: string;
@@ -33,12 +36,12 @@ export function loadSettings(): Settings {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      return { apiKey: parsed.apiKey || 'rv0CEK9z5qAbrsNcUsZUiuew6CqVLQ1v10kdoeFC', mapKey: parsed.mapKey || 'GATheh36sM9WfrQuZL8f6VZ2ka2OU6atgZq5EZv0' };
+      return { apiKey: parsed.apiKey || GOONG_REST_API_KEY, mapKey: parsed.mapKey || GOONG_MAP_TILES_KEY };
     }
   } catch {
     // corrupted storage falls through to defaults
   }
-  return { apiKey: 'rv0CEK9z5qAbrsNcUsZUiuew6CqVLQ1v10kdoeFC', mapKey: 'GATheh36sM9WfrQuZL8f6VZ2ka2OU6atgZq5EZv0' };
+  return { apiKey: GOONG_REST_API_KEY, mapKey: GOONG_MAP_TILES_KEY };
 }
 
 export function saveSettings(settings: Settings) {

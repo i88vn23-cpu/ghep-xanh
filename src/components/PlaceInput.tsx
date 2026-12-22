@@ -5,12 +5,13 @@ export interface Suggestion {
   description: string;
   mainText: string;
   secondaryText: string;
+  placeId: string;
 }
 
 interface PlaceInputProps {
   label: string;
   value: string;
-  onChange: (v: string) => void;
+  onChange: (v: string, placeId?: string) => void;
   placeholder: string;
   dotColor: string;
   apiKey: string;
@@ -94,6 +95,7 @@ export default function PlaceInput({
                 mainText: p.structured_formatting?.main_text || parts[0]?.trim() || description,
                 secondaryText:
                   p.structured_formatting?.secondary_text || parts.slice(1).join(',').trim() || 'Địa chỉ theo Goong Maps',
+                placeId: (p as { place_id?: string }).place_id || '',
               };
             }
           )
@@ -122,6 +124,7 @@ export default function PlaceInput({
                 description: place,
                 mainText: place,
                 secondaryText: 'Địa danh mẫu khu vực Vĩnh Phúc – Hà Nội',
+                placeId: '',
               }))
           );
         });
@@ -132,7 +135,7 @@ export default function PlaceInput({
   };
 
   const pick = (suggestion: Suggestion) => {
-    onChange(suggestion.description);
+    onChange(suggestion.description, suggestion.placeId || undefined);
     setOpen(false);
     setSuggestions([]);
     setLocalSuggestions([]);
@@ -170,7 +173,7 @@ export default function PlaceInput({
           <button
             onClick={(e) => {
               e.stopPropagation();
-              pick({ description: '', mainText: '', secondaryText: '' });
+              pick({ description: '', mainText: '', secondaryText: '', placeId: '' });
             }}
             className="shrink-0 text-slate-400 hover:text-slate-600"
           >

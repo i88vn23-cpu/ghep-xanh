@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Settings as SettingsIcon, Sparkles, Star, Download, Zap, MapPin, CheckCircle2, Phone } from 'lucide-react';
 import StaticMapView from './components/StaticMapView';
 import { fetchPlaceCoordinates, fetchRoute, type GoongPoint } from './lib/goong';
-import { getPlace, GOONG_MAP_TILES_KEY } from './lib/quote';
+import { getPlace, GOONG_MAP_TILES_KEY, GOONG_REST_API_KEY } from './lib/quote';
 import PlaceInput, { SwapButton } from './components/PlaceInput';
 import StopsEditor from './components/StopsEditor';
 import SettingsModal from './components/SettingsModal';
@@ -52,6 +52,9 @@ export default function App() {
   const [pickup, setPickup] = useState('');
   const [dropoff, setDropoff] = useState('');
   const [stops, setStops] = useState<string[]>([]);
+  const [pickupPlaceId, setPickupPlaceId] = useState('');
+  const [dropoffPlaceId, setDropoffPlaceId] = useState('');
+  const [stopPlaceIds, setStopPlaceIds] = useState<string[]>([]);
   const [pickupDate, setPickupDate] = useState('');
   const [pickupTime, setPickupTime] = useState('');
   const [need, setNeed] = useState<Need>('1');
@@ -97,7 +100,7 @@ export default function App() {
     dropoff === 'Sân bay Nội Bài' ||
     filledStops.includes('Sân bay Nội Bài');
 
-  const apiKey = settings.apiKey || GOONG_MAP_TILES_KEY;
+  const apiKey = settings.apiKey || GOONG_REST_API_KEY;
 
   // Fetch real coordinates + route from Goong whenever both endpoints change
   useEffect(() => {
@@ -115,7 +118,11 @@ export default function App() {
     setRouteLoading(true);
     (async () => {
       const descs = [p, ...filledStops, d];
-      const coords = await fetchPlaceCoordinates(descs, apiKey);
+      const entries = descs.map((description, i) => ({
+        description,
+        placeId: [pickupPlaceId, ...stopPlaceIds, dropoffPlaceId][i] || undefined,
+      }));
+      const coords = await fetchPlaceCoordinates(entries, apiKey);
       if (cancelled) return;
       const pickupCoord = coords[0];
       const dropoffCoord = coords[coords.length - 1];
@@ -148,7 +155,7 @@ export default function App() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pickup, dropoff, JSON.stringify(filledStops), apiKey]);
+  }, [pickup, dropoff, JSON.stringify(filledStops), pickupPlaceId, dropoffPlaceId, JSON.stringify(stopPlaceIds), apiKey]);
 
   const distanceKm = goongRoute?.distanceKm ?? null;
   const durationMin = goongRoute?.durationMin ?? null;
@@ -171,12 +178,31 @@ export default function App() {
   const handleSwap = useCallback(() => {
     setPickup(dropoff);
     setDropoff(pickup);
-  }, [pickup, dropoff]);
+    setPickupPlaceId(dropoffPlaceId);
+    setDropoffPlaceId(pickupPlaceId);
+  }, [pickup, dropoff, pickupPlaceId, dropoffPlaceId]);
 
-  const addStop = () => setStops((s) => [...s, '']);
-  const removeStop = (i: number) => setStops((s) => s.filter((_, idx) => idx !== i));
-  const changeStop = (i: number, v: string) =>
+  const addStop = () => {
+    setStops((s) => [...s, '']);
+    setStopPlaceIds((s) => [...s, '']);
+  };
+  const removeStop = (i: number) => {
+    setStops((s) => s.filter((_, idx) => idx !== i));
+    setStopPlaceIds((s) => s.filter((_, idx) => idx !== i));
+  };
+  const changeStop = (i: number, v: string, placeId?: string) => {
     setStops((s) => s.map((old, idx) => (idx === i ? v : old)));
+    setStopPlaceIds((s) => s.map((old, idx) => (idx === i ? placeId || '' : old)));
+  };
+
+  const changePickup = (v: string, placeId?: string) => {
+    setPickup(v);
+    setPickupPlaceId(placeId || '');
+  };
+  const changeDropoff = (v: string, placeId?: string) => {
+    setDropoff(v);
+    setDropoffPlaceId(placeId || '');
+  };
 
   const handleSaveSettings = (s: Settings) => {
     setSettings(s);
@@ -290,14 +316,20 @@ export default function App() {
   const applyFavorite = (fav: FavoriteAddress) => {
     setPickup(fav.pickup);
     setDropoff(fav.dropoff);
+    setPickupPlaceId('');
+    setDropoffPlaceId('');
     setStops(fav.stops.length > 0 ? fav.stops : []);
+    setStopPlaceIds(fav.stops.map(() => ''));
     setTab('book');
   };
 
   const rebookTrip = (trip: TripRecord) => {
     setPickup(trip.pickup);
     setDropoff(trip.dropoff);
+    setPickupPlaceId('');
+    setDropoffPlaceId('');
     setStops(trip.stops);
+    setStopPlaceIds(trip.stops.map(() => ''));
     setNeed(trip.need);
     setPickupDate(trip.pickupDate || '');
     setPickupTime('');
@@ -376,7 +408,7 @@ export default function App() {
                 label="Điểm đón"
                 icon="pickup"
                 value={pickup}
-                onChange={setPickup}
+                onChange={changePickup}
                 placeholder="Chọn điểm đón"
                 dotColor="bg-sky-500"
                 apiKey={settings.apiKey}
@@ -386,7 +418,7 @@ export default function App() {
                 label="Điểm đến"
                 icon="dropoff"
                 value={dropoff}
-                onChange={setDropoff}
+                onChange={changeDropoff}
                 placeholder="Chọn điểm đến"
                 dotColor="text-rose-500"
                 apiKey={settings.apiKey}
