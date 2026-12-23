@@ -1,0 +1,130 @@
+import { useEffect, useMemo } from 'react';
+import { MapContainer, TileLayer, Marker, Polyline, Popup, useMap } from 'react-leaflet';
+import { divIcon } from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+
+export interface MapPoint {
+  lat: number;
+  lng: number;
+}
+
+interface LeafletMapViewProps {
+  pickupPoint: MapPoint | null;
+  dropoffPoint: MapPoint | null;
+  stopPoints: MapPoint[];
+  polyline: string;
+}
+
+export const DEFAULT_CENTER: [number, number] = [21.309, 105.626]; // Bình Xuyên, Vĩnh Phúc
+
+// minimal Google-encoded polyline decoder (matches Goong Direction API)
+function decodePolyline(str: string): [number, number][] {
+  const coords: [number, number][] = [];
+  let index = 0;
+  let lat = 0;
+  let lng = 0;
+  while (index < str.length) {
+    let result = 1;
+    let shift = 0;
+    let b: number;
+    do {
+      b = str.charCodeAt(index++) - 63;
+      result *= b;
+      shift += 5;
+    } while (b >= 0x1f);
+    lat += result & 1 ? ~(result >> 1) : result >> 1;
+
+    result = 1;
+    shift = 0;
+    do {
+      b = str.charCodeAt(index++) - 63;
+      result *= b;
+      shift += 5;
+    } while (b >= 0x1f);
+    lng += result & 1 ? ~(result >> 1) : result >> 1;
+
+    coords.push([lat * 1e-5, lng * 1e-5]);
+  }
+  return coords;
+}
+
+function makePin(color: string, label: string) {
+  return divIcon({
+    className: 'leaflet-pin-wrap',
+    html: `<div class="leaflet-pin" style="--pin-color:${color}"><span>${label}</span></div>`,
+    iconSize: [16, 16],
+    iconAnchor: [8, 16],
+  });
+}
+
+function FitBounds({ points }: { points: MapPoint[] }) {
+  const map = useMap();
+  const key = points.map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join('|');
+
+  useEffect(() => {
+    map.invalidateSize();
+    if (points.length === 0) {
+      map.setView(DEFAULT_CENTER, 12);
+      return;
+    }
+    if (points.length > 1) {
+      const lats = points.map((p) => p.lat);
+      const lngs = points.map((p) => p.lng);
+      map.fitBounds(
+        [
+          [Math.min(...lats), Math.min(...lngs)],
+          [Math.max(...lats), Math.max(...lngs)],
+        ],
+        { padding: [40, 40], maxZoom: 14 }
+      );
+    } else {
+      map.setView([points[0].lat, points[0].lng], 13);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, key]);
+
+  return null;
+}
+
+export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, polyline }: LeafletMapViewProps) {
+  const points = useMemo(
+    () => [...(pickupPoint ? [pickupPoint] : []), ...stopPoints, ...(dropoffPoint ? [dropoffPoint] : [])],
+    [pickupPoint, dropoffPoint, stopPoints]
+  );
+  const routeCoords = useMemo(() => (polyline ? decodePolyline(polyline) : []), [polyline]);
+  const allCoords = routeCoords.length > 1 ? routeCoords : points;
+
+  return (
+    <MapContainer
+      center={DEFAULT_CENTER}
+      zoom={12}
+      scrollWheelZoom={false}
+      className="w-full h-full bg-slate-100 z-0"
+      attributionControl={false}
+    >
+      <TileLayer
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        maxZoom={19}
+      />
+      <FitBounds points={points} />
+      {allCoords.length > 1 && (
+        <Polyline positions={allCoords} pathOptions={{ color: '#10b981', weight: 4, opacity: 0.9 }} />
+      )}
+      {pickupPoint && (
+        <Marker position={[pickupPoint.lat, pickupPoint.lng]} icon={makePin('#0ea5e9', 'Đón')}>
+          <Popup>Điểm đón</Popup>
+        </Marker>
+      )}
+      {stopPoints.map((p, i) => (
+        <Marker key={`${p.lat}-${p.lng}-${i}`} position={[p.lat, p.lng]} icon={makePin('#f59e0b', `D${i + 1}`)}>
+          <Popup>Điểm dừng {i + 1}</Popup>
+        </Marker>
+      ))}
+      {dropoffPoint && (
+        <Marker position={[dropoffPoint.lat, dropoffPoint.lng]} icon={makePin('#f43f5e', 'Đến')}>
+          <Popup>Điểm đến</Popup>
+        </Marker>
+      )}
+    </MapContainer>
+  );
+}

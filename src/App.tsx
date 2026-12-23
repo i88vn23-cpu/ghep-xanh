@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Settings as SettingsIcon, Sparkles, Star, Download, Zap, MapPin, CheckCircle2, Phone } from 'lucide-react';
-import StaticMapView from './components/StaticMapView';
+import { Settings as SettingsIcon, Sparkles, Star, Download, Car, MapPin, CheckCircle2, Phone } from 'lucide-react';
+import LeafletMapView from './components/LeafletMapView';
 import { fetchPlaceCoordinates, fetchRoute, type GoongPoint } from './lib/goong';
 import { getPlace, GOONG_MAP_TILES_KEY, GOONG_REST_API_KEY } from './lib/quote';
 import PlaceInput, { SwapButton } from './components/PlaceInput';
@@ -384,7 +384,7 @@ export default function App() {
           <>
             {/* Map */}
             <section className="relative h-[38vh] min-h-[240px] max-h-[340px] shadow-md">
-              <StaticMapView
+              <LeafletMapView
                 pickupPoint={pickupPoint}
                 dropoffPoint={dropoffPoint}
                 stopPoints={stopPoints}
@@ -724,10 +724,10 @@ export default function App() {
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <div className="rounded-xl bg-white p-2.5 text-center shadow-sm ring-1 ring-emerald-100/80">
                   <span className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-                    <Zap className="h-4 w-4" />
+                    <Car className="h-4 w-4" />
                   </span>
-                  <p className="mt-1.5 text-[12px] font-bold leading-tight text-slate-800">Xe điện êm ái</p>
-                  <p className="mt-0.5 text-[11px] leading-tight text-slate-500">Không mùi, thư thái</p>
+                  <p className="mt-1.5 text-[12px] font-bold leading-tight text-slate-800">Xe đời mới êm ái</p>
+                  <p className="mt-0.5 text-[11px] leading-tight text-slate-500">Sạch sẽ, thư thái</p>
                 </div>
                 <div className="rounded-xl bg-white p-2.5 text-center shadow-sm ring-1 ring-sky-100/80">
                   <span className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-sky-50 text-sky-600">
