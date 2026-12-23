@@ -104,7 +104,7 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
       attributionControl={false}
     >
       <TileLayer
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+url="https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}"
         
         maxZoom={19}
       />
@@ -127,6 +127,7 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
           <Popup>Điểm đến</Popup>
         </Marker>
       )}
-    </MapContainer>
+ </MapContainer>
+     
   );
 }
