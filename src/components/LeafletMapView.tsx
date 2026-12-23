@@ -103,12 +103,13 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
       attributionControl={false}
     >
       <TileLayer
-        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        maxZoom={19}
+        url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+        subdomains={['a', 'b', 'c', 'd']}
+        maxZoom={20}
       />
       <FitBounds points={points} />
       {allCoords.length > 1 && (
-        <Polyline positions={allCoords} pathOptions={{ color: '#10b981', weight: 4, opacity: 0.9 }} />
+        <Polyline positions={allCoords} pathOptions={{ color: '#00A859', weight: 4, opacity: 0.9 }} />
       )}
       {pickupPoint && (
         <Marker position={[pickupPoint.lat, pickupPoint.lng]} icon={makePin('#0ea5e9', 'Đón')}>
