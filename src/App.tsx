@@ -254,6 +254,28 @@ export default function App() {
     );
   };
 
+  const buildZaloMessage = () => {
+    const serviceName =
+      need === 'full'
+        ? `Bao xe riêng ${carType}`
+        : need === 'goods'
+          ? 'Gửi hàng (Ship hỏa tốc 2h)'
+          : `Đi ghép ${need === '2' ? '2 ghế' : '1 ghế'}`;
+    const when = formatDateTimeVi(pickupDate, pickupTime) || 'Ngay bây giờ';
+    return (
+      `Đặt xe: ${serviceName}` +
+      ` | Đón: ${pickup.trim()}` +
+      (filledStops.length > 0 ? ` (dừng qua: ${filledStops.join(', ')})` : '') +
+      ` | Đến: ${dropoff.trim()}` +
+      ` | Giờ: ${when}` +
+      ` | SĐT: ${phone.trim()}` +
+      (quote ? ` | Giá: ${priceLabel()}` : '') +
+      (rideNote.trim() || goodsNote.trim()
+        ? ` | Ghi chú: ${[rideNote.trim(), goodsNote.trim()].filter(Boolean).join(' | ')}`
+        : '')
+    );
+  };
+
   const book = async () => {
     setBookError('');
     if (!pickup.trim()) {
@@ -283,13 +305,13 @@ export default function App() {
         [rideNote.trim(), goodsNote.trim()].filter(Boolean).join(' | ') || '(không có)';
       const fd = new FormData();
       fd.append('email', 'donhang@ghepxanh.com');
-      fd.append('_subject', `Đơn đặt xe mới - ${phone.trim()} - ${serviceName}`);
+      fd.append('_subject', `Đơn mới: ${phone.trim()} - ${serviceName}`);
       fd.append('So_dien_thoai', phone.trim());
       fd.append('Dich_vu', serviceName);
       fd.append('Diem_don', pickup.trim());
       fd.append('Diem_dung', filledStops.length > 0 ? filledStops.join(' | ') : '(không có)');
       fd.append('Diem_den', dropoff.trim());
-      fd.append('Thoi_gian_don', `${pickupDate || todayLocalStr()} lúc ${pickupTime || 'Ngay bây giờ'}`);
+      fd.append('Thoi_gian', `${pickupDate || todayLocalStr()} lúc ${pickupTime || 'Ngay bây giờ'}`);
       fd.append('Quang_duong', `${Math.round(distanceKm)} km`);
       fd.append('Gia_cuoc', priceLabel());
       fd.append('Ghi_chu', noteText);
@@ -329,7 +351,7 @@ export default function App() {
   };
 
   const openZalo = async () => {
-    const message = buildSummary();
+    const message = buildZaloMessage();
     try {
       await navigator.clipboard.writeText(message);
     } catch {
@@ -855,7 +877,7 @@ export default function App() {
               {zaloMsg}
             </div>
             <a
-              href="https://zalo.me"
+              href={`https://zalo.me/${ZALO_PHONE}`}
               target="_blank"
               rel="noreferrer"
               className="flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-gradient-to-r from-sky-500 to-sky-600 text-white font-bold text-sm shadow-lg shadow-sky-500/40 hover:from-sky-600 hover:to-sky-700 active:scale-[0.98] transition"
@@ -878,7 +900,7 @@ export default function App() {
             <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
             <h3 className="text-lg font-extrabold text-slate-800">Đặt xe thành công!</h3>
             <p className="text-[13px] text-emerald-700 font-medium leading-relaxed">
-              Tổng đài Ghép Xanh sẽ liên hệ xác nhận sau 2 phút.
+              Ghép Xanh sẽ gọi xác nhận sau 2 phút.
             </p>
             <div className="text-left bg-white rounded-xl border border-slate-100 p-3 text-[12px] text-slate-600 space-y-1 whitespace-pre-line leading-snug">
               {lastSummary}

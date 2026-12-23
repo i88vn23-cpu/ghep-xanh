@@ -10,7 +10,7 @@ export const GOONG_REST_API_KEY = 'rv0CEK9z5qAbrsNcUsZUiuew6CqVLQ1v10kdoeFC';
 
 // Formspree endpoint that emails each new booking to Gmail.
 // Replace the form id below with the one from your formspree.io dashboard.
-export const FORMSPREE_ENDPOINT = 'https://formspree.io/f/xghepxanh';
+export const FORMSPREE_ENDPOINT = 'https://formspree.io/f/mkjbpqga';
 
 export interface Place {
   name: string;
