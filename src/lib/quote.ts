@@ -8,6 +8,10 @@ export const GOONG_MAP_TILES_KEY = 'GATheh36sM9WfrQuZL8f6VZ2ka2OU6atgZq5EZv0';
 // REST API Key (Loại 1): Place Autocomplete, Place Detail, Geocode, Direction
 export const GOONG_REST_API_KEY = 'rv0CEK9z5qAbrsNcUsZUiuew6CqVLQ1v10kdoeFC';
 
+// Formspree endpoint that emails each new booking to Gmail.
+// Replace the form id below with the one from your formspree.io dashboard.
+export const FORMSPREE_ENDPOINT = 'https://formspree.io/f/xghepxanh';
+
 export interface Place {
   name: string;
   shortName: string;

@@ -40,29 +40,7 @@ export default function BottomBar({
   onZalo,
   ready,
 }: BottomBarProps) {
-  const stopsLines = stops.map((s, i) => `• Điểm dừng ${i + 1}: ${s}`).join('\n');
   const whenLabel = formatDateTimeVi(pickupDate, pickupTime);
-  const summary = encodeURIComponent(
-    `XIN CHÀO GHÉP XANH, TÔI MUỐN ĐẶT XE:\n` +
-      `• Điểm đón: ${pickup || '?'}\n` +
-      (stops.length > 0 ? `${stopsLines}\n` : '') +
-      `• Điểm đến: ${dropoff || '?'}\n` +
-      `• Thời gian đón: ${whenLabel || '?'}\n` +
-      `• Nhu cầu: ${seatsFromNeed(need)}${
-        need === 'goods' && goodsNote.trim() ? ` - Hàng hóa: ${goodsNote.trim()}` : ''
-      }\n` +
-      (distanceKm ? `• Tổng quãng đường (nối tiếp): ~${Math.round(distanceKm)} km\n` : '') +
-      (durationMin ? `• Thời gian chạy: ~${formatDuration(durationMin)}\n` : '') +
-      (quote
-        ? need === 'full'
-          ? `• Giá bao xe: ${formatVnd(quote.privatePrice)}\n`
-          : need === 'goods'
-            ? `• Giá gửi hàng: ${formatVnd(quote.goodsMin)} - ${formatVnd(quote.goodsMax)}/kiện\n`
-            : `• Giá đi ghép: ${formatVnd(quote.sharedMin)} - ${formatVnd(quote.sharedMax)}/ghế${quote.stopFee > 0 ? ' (đã gồm phụ phí rẽ thêm điểm)' : ''}\n`
-        : '') +
-      `• SĐT: ${phone}`
-  );
-  const zaloUrl = `https://zalo.me/0969868120?msg=${summary}`;
 
   return (
     <div className="px-3 mt-4 space-y-3">
@@ -135,11 +113,9 @@ export default function BottomBar({
             )}
             {submitting ? 'Đang gửi...' : submitted ? 'Đã gửi!' : 'Đặt Xe Ngay'}
           </button>
-          <a
-            href={zaloUrl}
-            onClick={(e) => {
-              if (!ready) e.preventDefault();
-            }}
+          <button
+            onClick={onZalo}
+            disabled={!ready}
             className={`flex-1 h-12 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition ${
               ready
                 ? 'bg-gradient-to-r from-amber-400 to-amber-500 text-slate-900 shadow-lg shadow-amber-400/40 hover:from-amber-500 hover:to-amber-600 active:scale-[0.98]'
@@ -148,7 +124,7 @@ export default function BottomBar({
           >
             <Send className="w-4.5 h-4.5" />
             Gửi Qua Zalo
-          </a>
+          </button>
         </div>
         {!ready && (
           <p className="text-[11px] text-slate-400 text-center">

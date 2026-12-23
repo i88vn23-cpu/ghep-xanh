@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Settings as SettingsIcon, Sparkles, Star, Download, Car, MapPin, CheckCircle2, Phone } from 'lucide-react';
 import LeafletMapView from './components/LeafletMapView';
 import { fetchPlaceCoordinates, fetchRoute, type GoongPoint } from './lib/goong';
-import { getPlace, GOONG_MAP_TILES_KEY, GOONG_REST_API_KEY } from './lib/quote';
+import { getPlace, GOONG_MAP_TILES_KEY, GOONG_REST_API_KEY, FORMSPREE_ENDPOINT } from './lib/quote';
 import PlaceInput, { SwapButton } from './components/PlaceInput';
 import StopsEditor from './components/StopsEditor';
 import SettingsModal from './components/SettingsModal';
@@ -39,6 +39,10 @@ import {
 
 type FavoriteLabel = 'Nhà riêng' | 'Cơ quan' | 'Khác';
 
+type CarType = 'Xe 4 chỗ' | 'Xe 7 chỗ' | 'Xe 9 chỗ';
+const CAR_TYPES: CarType[] = ['Xe 4 chỗ', 'Xe 7 chỗ', 'Xe 9 chỗ'];
+const ZALO_PHONE = '0969868120';
+
 const NEED_OPTIONS: { value: Need; label: string; icon: string }[] = [
   { value: '1', label: '1 ghế', icon: '🪑' },
   { value: '2', label: '2 ghế', icon: '👥' },
@@ -58,6 +62,7 @@ export default function App() {
   const [pickupDate, setPickupDate] = useState('');
   const [pickupTime, setPickupTime] = useState('');
   const [need, setNeed] = useState<Need>('1');
+  const [carType, setCarType] = useState<CarType>('Xe 4 chỗ');
   const [goodsNote, setGoodsNote] = useState('');
   const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -77,6 +82,8 @@ export default function App() {
   const [routeLoading, setRouteLoading] = useState(false);
   const [goongRoute, setGoongRoute] = useState<{ distanceKm: number; durationMin: number } | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [lastSummary, setLastSummary] = useState('');
+  const [toast, setToast] = useState('');
   const { canInstall, isIos, alreadyStandalone, triggerInstall } = useInstallPrompt();
 
   useEffect(() => {
@@ -212,6 +219,39 @@ export default function App() {
 
   const ready = Boolean(pickup.trim() && dropoff.trim() && phoneDigits.length >= 10);
 
+  const priceLabel = () => {
+    if (!quote) return '';
+    if (need === 'full') return formatVnd(quote.privatePrice);
+    if (need === 'goods')
+      return `${formatVnd(quote.goodsMin)} - ${formatVnd(quote.goodsMax)}/kiện`;
+    return quote.sharedMin === quote.sharedMax
+      ? formatVnd(quote.sharedMin)
+      : `${formatVnd(quote.sharedMin)} - ${formatVnd(quote.sharedMax)}`;
+  };
+
+  const buildSummary = () => {
+    const pkg =
+      need === 'full'
+        ? `Bao xe riêng (${carType})`
+        : need === 'goods'
+          ? 'Gửi hàng (Ship hỏa tốc 2h)'
+          : 'Đi ghép xe';
+    return (
+      `XIN CHÀO GHÉP XANH, TÔI MUỐN ĐẶT XE:\n` +
+      `• Gói dịch vụ: ${pkg}\n` +
+      `• Loại xe: ${need === 'full' ? carType : 'Xe ghép 4-16 chỗ'}\n` +
+      `• Điểm đón: ${pickup.trim()}\n` +
+      (filledStops.length > 0
+        ? filledStops.map((s, i) => `• Điểm dừng ${i + 1}: ${s}\n`).join('')
+        : '') +
+      `• Điểm đến: ${dropoff.trim()}\n` +
+      `• Ngày giờ đón: ${formatDateTimeVi(pickupDate, pickupTime) || 'Ngay bây giờ'}\n` +
+      `• SĐT khách: ${phone.trim()}\n` +
+      (distanceKm !== null ? `• Quãng đường: ~${Math.round(distanceKm)} km\n` : '') +
+      (quote ? `• Giá cước dự kiến: ${priceLabel()}\n` : '')
+    );
+  };
+
   const book = async () => {
     setBookError('');
     if (!pickup.trim()) {
@@ -229,37 +269,32 @@ export default function App() {
     if (!quote || distanceKm === null) return;
     setSubmitting(true);
     setBookError('');
+    const summary = buildSummary();
     try {
-      const { createClient } = await import('@supabase/supabase-js');
-      const supabase = createClient(
-        import.meta.env.VITE_SUPABASE_URL as string,
-        import.meta.env.VITE_SUPABASE_ANON_KEY as string
-      );
-      const { error } = await supabase.from('bookings').insert({
-        phone: phone.trim(),
-        pickup: pickup.trim(),
-        dropoff: dropoff.trim(),
-        stops: filledStops.length > 0 ? filledStops.join(' | ') : null,
-        stop_count: filledStops.length,
-        pickupTime: pickupDate
-          ? new Date(`${pickupDate}T${pickupTime || '00:00'}`).toISOString()
-          : new Date().toISOString(),
-        need: seatsFromNeed(need),
-        package:
-          need === 'full'
-            ? 'Bao xe riêng 4-7 chỗ'
-            : need === 'goods'
-              ? 'Gửi hàng (Ship hỏa tốc 2h)'
-              : 'Đi ghép xe',
-        distance_km: Math.round(distanceKm),
-        duration_min: durationMin,
-        price_low:
-          need === 'full' ? quote.privatePrice : need === 'goods' ? quote.goodsMin : quote.sharedMin,
-        price_high:
-          need === 'full' ? quote.privatePrice : need === 'goods' ? quote.goodsMax : quote.sharedMax,
+      const res = await fetch(FORMSPREE_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          _subject: `Đơn đặt xe mới từ ${phone.trim()}`,
+          'Số điện thoại khách': phone.trim(),
+          'Điểm đón': pickup.trim(),
+          'Điểm dừng': filledStops.length > 0 ? filledStops.join(' | ') : '(không có)',
+          'Điểm đến': dropoff.trim(),
+          'Ngày đón': pickupDate || todayLocalStr(),
+          'Giờ đón': pickupTime || 'Ngay bây giờ',
+          'Gói nhu cầu': need === 'full' ? 'Bao xe riêng' : need === 'goods' ? 'Gửi hàng' : 'Đi ghép xe',
+          'Loại xe': need === 'full' ? carType : 'Xe ghép 4-16 chỗ',
+          'Quãng đường (km)': Math.round(distanceKm),
+          'Giá cước ước tính': priceLabel(),
+          'Nội dung đầy đủ': summary,
+        }),
       });
-      if (error) throw error;
+      if (!res.ok) throw new Error(`Formspree ${res.status}`);
       savePhone(phone.trim());
+      setLastSummary(summary);
       setShowSuccess(true);
       const record: TripRecord = {
         id: crypto.randomUUID(),
@@ -270,14 +305,7 @@ export default function App() {
         pickupTime,
         need,
         distanceKm,
-        priceLabel:
-          need === 'full'
-            ? formatVnd(quote.privatePrice)
-            : need === 'goods'
-              ? `${formatVnd(quote.goodsMin)} - ${formatVnd(quote.goodsMax)}/kiện`
-              : quote.sharedMin === quote.sharedMax
-                ? formatVnd(quote.sharedMin)
-                : `${formatVnd(quote.sharedMin)} - ${formatVnd(quote.sharedMax)}`,
+        priceLabel: priceLabel(),
         createdAt: new Date().toISOString(),
       };
       addTrip(record);
@@ -292,11 +320,23 @@ export default function App() {
     }
   };
 
+  const openZalo = async () => {
+    const message = buildSummary();
+    try {
+      await navigator.clipboard.writeText(message);
+      setToast('Đã sao chép lộ trình, đang mở Zalo...');
+      setTimeout(() => setToast(''), 2500);
+    } catch {
+      // clipboard unavailable (e.g. older browsers) — still open Zalo
+    }
+    window.open(`https://zalo.me/${ZALO_PHONE}?msg=${encodeURIComponent(message)}`, '_blank');
+  };
+
   const memberCode = phoneDigits
     ? 'GX' + phoneDigits.slice(-8).padStart(8, '0')
     : '';
 
-  const zaloConfirmUrl = `https://zalo.me/0969868120`;
+  const zaloConfirmUrl = `https://zalo.me/${ZALO_PHONE}`;
 
   const saveAsFavorite = (label: FavoriteLabel) => {
     if (!pickup.trim() || !dropoff.trim()) return;
@@ -591,6 +631,30 @@ export default function App() {
             </div>
             )}
 
+            {/* car type quick-pick for private car package */}
+            {need === 'full' && (
+              <div>
+                <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">
+                  Loại xe (bao riêng)
+                </p>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {CAR_TYPES.map((ct) => (
+                    <button
+                      key={ct}
+                      onClick={() => setCarType(ct)}
+                      className={`rounded-xl py-2 px-1 text-center text-[12px] font-semibold transition-all border-2 ${
+                        carType === ct
+                          ? 'border-amber-500 bg-amber-50 text-amber-700 shadow-sm'
+                          : 'border-transparent bg-slate-100 text-slate-500 hover:bg-slate-200'
+                      }`}
+                    >
+                      {ct}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {filledStops.length > 0 && (
               <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">
                 <span>📍</span>
@@ -638,7 +702,7 @@ export default function App() {
           submitting={submitting}
           submitted={submitted}
           onBook={book}
-          onZalo={() => {}}
+          onZalo={openZalo}
           ready={ready}
         />
 
@@ -785,21 +849,34 @@ export default function App() {
 
       <IosGuideModal open={showIosGuide} onClose={() => setShowIosGuide(false)} />
 
+      {toast && (
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[80] bg-slate-800/90 text-white text-[12px] font-medium px-4 py-2 rounded-full shadow-lg backdrop-blur-sm">
+          {toast}
+        </div>
+      )}
+
       {showSuccess && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl p-5 max-w-sm w-full text-center space-y-3">
+          <div className="bg-gradient-to-br from-emerald-50 to-white rounded-2xl shadow-2xl p-5 max-w-sm w-full text-center space-y-3 border border-emerald-200">
             <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
             <h3 className="text-lg font-extrabold text-slate-800">Đặt xe thành công!</h3>
-            <p className="text-[13px] text-slate-500 leading-relaxed">
-              Chúng tôi đã nhận được yêu cầu của bạn. Nhấn nút bên dưới để nhắn tin nhanh cho nhân viên qua Zalo.
+            <p className="text-[13px] text-emerald-700 font-medium leading-relaxed">
+              Tổng đài Ghép Xanh sẽ liên hệ xác nhận sau 2 phút.
             </p>
+            <div className="text-left bg-white rounded-xl border border-slate-100 p-3 text-[12px] text-slate-600 space-y-1 whitespace-pre-line leading-snug">
+              {lastSummary}
+            </div>
             <a
               href={zaloConfirmUrl}
               target="_blank"
               rel="noreferrer"
+              onClick={(e) => {
+                e.preventDefault();
+                openZalo();
+              }}
               className="flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-slate-900 font-bold text-sm shadow-lg shadow-amber-400/40 active:scale-[0.98] transition"
             >
-              <Phone className="w-4.5 h-4.5" /> Nhắn Zalo 0969.868.120
+              <Phone className="w-4.5 h-4.5" /> Nhắn tin ngay qua Zalo (0969.868.120)
             </a>
             <button
               onClick={() => setShowSuccess(false)}
