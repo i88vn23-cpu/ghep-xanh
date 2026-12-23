@@ -1,5 +1,5 @@
-import { Route, Clock, Plane, Users, Car, Phone, Send, Loader2, CheckCircle2, Sparkles } from 'lucide-react';
-import { formatVnd, formatDuration, seatsFromNeed, formatDateTimeVi, type Quote, type Need } from '../lib/quote';
+import { Route, Clock, Plane, Users, Car, Phone, Send, Loader2, CheckCircle2, Sparkles, StickyNote } from 'lucide-react';
+import { formatVnd, formatDuration, formatDateTimeVi, type Quote, type Need } from '../lib/quote';
 
 interface BottomBarProps {
   phone: string;
@@ -13,7 +13,10 @@ interface BottomBarProps {
   pickupDate: string;
   pickupTime: string;
   need: Need;
+  carType: string;
   goodsNote: string;
+  rideNote: string;
+  onNoteChange: (v: string) => void;
   submitting: boolean;
   submitted: boolean;
   onBook: () => void;
@@ -33,7 +36,10 @@ export default function BottomBar({
   pickupDate,
   pickupTime,
   need,
+  carType,
   goodsNote,
+  rideNote,
+  onNoteChange,
   submitting,
   submitted,
   onBook,
@@ -75,7 +81,13 @@ export default function BottomBar({
             </div>
           </div>
           <p className="mt-2 text-center text-[11px] font-medium text-slate-500">
-            Gói đang chọn: <span className="text-slate-700 font-bold">{seatsFromNeed(need)}</span>
+            Gói đang chọn: <span className="text-slate-700 font-bold">
+              {need === 'full'
+                ? `Bao xe riêng ${carType}`
+                : need === 'goods'
+                  ? 'Gửi hàng (Ship hỏa tốc 2h)'
+                  : `Đi ghép ${need === '2' ? '2 ghế' : '1 ghế'}`}
+            </span>
             {quote.stopFee > 0 && need !== 'full' && need !== 'goods' && (
               <span className="text-amber-600"> · Đã gồm phụ phí {formatVnd(quote.stopFee)}/điểm dừng</span>
             )}
@@ -83,6 +95,19 @@ export default function BottomBar({
         </div>
       )}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-3 space-y-2.5">
+        <div>
+          <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1">Ghi chú yêu cầu</p>
+          <div className="flex items-start gap-2 bg-slate-100 rounded-xl px-3 py-2 border-2 border-transparent focus-within:border-sky-400 focus-within:bg-white transition-colors">
+            <StickyNote className="w-4 h-4 text-slate-400 shrink-0 mt-2" />
+            <textarea
+              value={rideNote}
+              onChange={(e) => onNoteChange(e.target.value)}
+              placeholder="Ghi chú thêm cho tài xế (VD: Có trẻ nhỏ, nhiều hành lý, đón ngõ nhỏ...)"
+              rows={2}
+              className="w-full bg-transparent outline-none text-[13px] font-medium text-slate-800 placeholder:text-slate-400 placeholder:font-normal resize-none"
+            />
+          </div>
+        </div>
         <div className="flex items-center gap-2 bg-slate-100 rounded-xl px-3 py-2 border-2 border-transparent focus-within:border-sky-400 focus-within:bg-white transition-colors">
           <Phone className="w-4 h-4 text-sky-600 shrink-0" />
           <input
@@ -137,7 +162,13 @@ export default function BottomBar({
   );
 }
 
-export function QuoteBadge({ quote, distanceKm, durationMin }: { quote: Quote; distanceKm: number; durationMin: number }) {
+export function QuoteBadge({ quote, distanceKm, durationMin, need, carType }: { quote: Quote; distanceKm: number; durationMin: number; need: Need; carType: string }) {
+  const packageLabel =
+    need === 'full'
+      ? `Bao xe ${carType.replace('Xe ', '').replace(' chỗ', '')} chỗ`
+      : need === 'goods'
+        ? 'Gửi hàng'
+        : `Đi ghép ${need === '2' ? '2 ghế' : '1 ghế'}`;
   return (
     <div className="flex items-center gap-3 text-[11px] text-slate-500">
       <span className="inline-flex items-center gap-1">
@@ -146,13 +177,13 @@ export function QuoteBadge({ quote, distanceKm, durationMin }: { quote: Quote; d
       <span className="inline-flex items-center gap-1">
         <Clock className="w-3.5 h-3.5 text-sky-500" />~{formatDuration(durationMin)}
       </span>
-      {quote.sharedMin === quote.sharedMax ? (
+      {need !== 'goods' && quote.sharedMin === quote.sharedMax ? (
         <span className="inline-flex items-center gap-1">
           <Plane className="w-3.5 h-3.5 text-rose-500" />Sân bay
         </span>
       ) : (
-        <span className="inline-flex items-center gap-1">
-          <Users className="w-3.5 h-3.5 text-amber-500" />Đi ghép
+        <span className="inline-flex items-center gap-1 font-semibold text-slate-600">
+          <Users className="w-3.5 h-3.5 text-amber-500" />{packageLabel}
         </span>
       )}
     </div>

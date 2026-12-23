@@ -63,6 +63,7 @@ export default function App() {
   const [pickupTime, setPickupTime] = useState('');
   const [need, setNeed] = useState<Need>('1');
   const [carType, setCarType] = useState<CarType>('Xe 4 chỗ');
+  const [rideNote, setRideNote] = useState('');
   const [goodsNote, setGoodsNote] = useState('');
   const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -247,6 +248,7 @@ export default function App() {
       `• Điểm đến: ${dropoff.trim()}\n` +
       `• Ngày giờ đón: ${formatDateTimeVi(pickupDate, pickupTime) || 'Ngay bây giờ'}\n` +
       `• SĐT khách: ${phone.trim()}\n` +
+      (rideNote.trim() ? `• Ghi chú: ${rideNote.trim()}\n` : '') +
       (distanceKm !== null ? `• Quãng đường: ~${Math.round(distanceKm)} km\n` : '') +
       (quote ? `• Giá cước dự kiến: ${priceLabel()}\n` : '')
     );
@@ -287,6 +289,7 @@ export default function App() {
           'Giờ đón': pickupTime || 'Ngay bây giờ',
           'Gói nhu cầu': need === 'full' ? 'Bao xe riêng' : need === 'goods' ? 'Gửi hàng' : 'Đi ghép xe',
           'Loại xe': need === 'full' ? carType : 'Xe ghép 4-16 chỗ',
+          'Ghi chú khách hàng': rideNote.trim() || '(không có)',
           'Quãng đường (km)': Math.round(distanceKm),
           'Giá cước ước tính': priceLabel(),
           'Nội dung đầy đủ': summary,
@@ -520,32 +523,26 @@ export default function App() {
               <h2 className="flex items-center gap-1.5 text-[13px] font-bold text-slate-700">
                 <Sparkles className="w-4 h-4 text-amber-500" /> Báo giá tự động
               </h2>
-              <QuoteBadge quote={quote} distanceKm={distanceKm} durationMin={durationMin} />
+              <QuoteBadge quote={quote} distanceKm={distanceKm} durationMin={durationMin} need={need} carType={carType} />
             </div>
 
-            {/* Package 1: shared ride (1-2 seats) */}
-            {need !== 'goods' && (
+            {/* Package 1: shared ride (1-2 seats) — only when a shared option is selected */}
+            {(need === '1' || need === '2') && (
             <button
               onClick={() => setNeed('1')}
-              className={`w-full text-left rounded-2xl p-4 border-2 transition-all shadow-sm ${
-                need !== 'full'
-                  ? 'border-sky-500 bg-gradient-to-br from-sky-50 to-white shadow-sky-200/60'
-                  : 'border-slate-100 bg-white hover:border-sky-200'
-              }`}
+              className={`w-full text-left rounded-2xl p-4 border-2 border-sky-500 bg-gradient-to-br from-sky-50 to-white shadow-sky-200/60 transition-all shadow-sm`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <div
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg ${
-                      need !== 'full' ? 'bg-sky-500 text-white' : 'bg-sky-100 text-sky-600'
-                    }`}
+                    className="w-10 h-10 rounded-xl flex items-center justify-center text-lg bg-sky-500 text-white"
                   >
                     👥
                   </div>
                   <div>
                     <p className="font-bold text-sm text-slate-800">Đi Ghép Xe</p>
                     <p className="text-[11px] text-slate-400 mt-0.5">
-                      {seatsFromNeed(need)} · Xe 4-7-9-16 chỗ đời mới
+                      Đón trả tận nơi · Xe đời mới êm ái
                     </p>
                   </div>
                 </div>
@@ -698,7 +695,10 @@ export default function App() {
           pickupDate={pickupDate}
           pickupTime={pickupTime}
           need={need}
+          carType={carType}
           goodsNote={goodsNote}
+          rideNote={rideNote}
+          onNoteChange={setRideNote}
           submitting={submitting}
           submitted={submitted}
           onBook={book}
