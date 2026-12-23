@@ -88,12 +88,18 @@ function FitBounds({ points }: { points: MapPoint[] }) {
 
 export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, polyline }: LeafletMapViewProps) {
   const points = useMemo(
-    () => [...(pickupPoint ? [pickupPoint] : []), ...stopPoints, ...(dropoffPoint ? [dropoffPoint] : [])],
+    () =>
+      [...(pickupPoint ? [pickupPoint] : []), ...stopPoints, ...(dropoffPoint ? [dropoffPoint] : [])]
+        .map((p) => ({ lat: Number(p.lat), lng: Number(p.lng) }))
+        .filter((p) => !Number.isNaN(p.lat) && !Number.isNaN(p.lng)),
     [pickupPoint, dropoffPoint, stopPoints]
   );
-  const routeCoords = useMemo(() => (polyline ? decodePolyline(polyline) : []), [polyline]);
- const allCoords = routeCoords.length > 1 ? routeCoords : points.map((p) => [p.lat, p.lng] as [number, number]);
 
+  const routeCoords = useMemo(() => (polyline ? decodePolyline(polyline) : []), [polyline]);
+  const allCoords = useMemo(
+    () => (routeCoords.length > 1 ? routeCoords : points.map((p) => [p.lat, p.lng] as [number, number])),
+    [routeCoords, points]
+  );
 
   return (
     <MapContainer
@@ -104,20 +110,26 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
       attributionControl={false}
     >
       <TileLayer
-url="https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}"
-        
+       url="https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}" 
         maxZoom={19}
       />
       <FitBounds points={points} />
       {allCoords.length > 1 && (
-        <Polyline positions={allCoords} pathOptions={{ color: '#00A859', weight: 4, opacity: 0.9 }} />
+        <Polyline
+          key={JSON.stringify(allCoords)}
+          positions={allCoords}
+          color="#00A859"
+          weight={5}
+          opacity={0.95}
+        />
       )}
       {pickupPoint && (
-        <Marker position={[pickupPoint.lat, pickupPoint.lng]} icon={makePin('#0ea5e9', 'Đón')}>
+        <Marker position={[Number(pickupPoint.lat), Number(pickupPoint.lng)]} icon={makePin('#0ea5e9', 'Đón')}>
           <Popup>Điểm đón</Popup>
         </Marker>
       )}
-      {stopPoints.map((p, i) => (
+{stopPoints.map((p, i) => (
+
         <Marker key={`${p.lat}-${p.lng}-${i}`} position={[p.lat, p.lng]} icon={makePin('#f59e0b', `D${i + 1}`)}>
           <Popup>Điểm dừng {i + 1}</Popup>
         </Marker>
