@@ -92,7 +92,8 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
     [pickupPoint, dropoffPoint, stopPoints]
   );
   const routeCoords = useMemo(() => (polyline ? decodePolyline(polyline) : []), [polyline]);
-  const allCoords = routeCoords.length > 1 ? routeCoords : points;
+ const allCoords = routeCoords.length > 1 ? routeCoords : points.map((p) => [p.lat, p.lng] as [number, number]);
+
 
   return (
     <MapContainer
@@ -105,7 +106,7 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
       <TileLayer
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         
-        maxZoom={20}
+        maxZoom={19}
       />
       <FitBounds points={points} />
       {allCoords.length > 1 && (
