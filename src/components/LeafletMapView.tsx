@@ -103,8 +103,8 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
       attributionControl={false}
     >
       <TileLayer
-        url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
-        subdomains={['a', 'b', 'c', 'd']}
+        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        
         maxZoom={20}
       />
       <FitBounds points={points} />
