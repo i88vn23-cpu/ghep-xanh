@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Settings as SettingsIcon, Sparkles, Star, Download, Car, MapPin, CheckCircle2, Phone } from 'lucide-react';
+import { Settings as SettingsIcon, Sparkles, Star, Download, Car, MapPin, CheckCircle2, Phone, Send } from 'lucide-react';
 import LeafletMapView from './components/LeafletMapView';
 import { fetchPlaceCoordinates, fetchRoute, type GoongPoint } from './lib/goong';
 import { getPlace, GOONG_MAP_TILES_KEY, GOONG_REST_API_KEY, FORMSPREE_ENDPOINT } from './lib/quote';
@@ -18,7 +18,6 @@ import {
   calcQuote,
   seatsFromNeed,
   formatVnd,
-  formatDuration,
   formatDateTimeVi,
   todayLocalStr,
   type Settings,
@@ -84,7 +83,8 @@ export default function App() {
   const [goongRoute, setGoongRoute] = useState<{ distanceKm: number; durationMin: number } | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
   const [lastSummary, setLastSummary] = useState('');
-  const [toast, setToast] = useState('');
+  const [showZaloGuide, setShowZaloGuide] = useState(false);
+  const [zaloMsg, setZaloMsg] = useState('');
   const { canInstall, isIos, alreadyStandalone, triggerInstall } = useInstallPrompt();
 
   useEffect(() => {
@@ -273,27 +273,32 @@ export default function App() {
     setBookError('');
     const summary = buildSummary();
     try {
+      const serviceName =
+        need === 'full'
+          ? `Bao xe riêng (${carType})`
+          : need === 'goods'
+            ? 'Gửi hàng (Ship hỏa tốc 2h)'
+            : 'Đi ghép xe';
+      const noteText =
+        [rideNote.trim(), goodsNote.trim()].filter(Boolean).join(' | ') || '(không có)';
+      const fd = new FormData();
+      fd.append('email', 'donhang@ghepxanh.com');
+      fd.append('_subject', `Đơn đặt xe mới - ${phone.trim()} - ${serviceName}`);
+      fd.append('So_dien_thoai', phone.trim());
+      fd.append('Dich_vu', serviceName);
+      fd.append('Diem_don', pickup.trim());
+      fd.append('Diem_dung', filledStops.length > 0 ? filledStops.join(' | ') : '(không có)');
+      fd.append('Diem_den', dropoff.trim());
+      fd.append('Thoi_gian_don', `${pickupDate || todayLocalStr()} lúc ${pickupTime || 'Ngay bây giờ'}`);
+      fd.append('Quang_duong', `${Math.round(distanceKm)} km`);
+      fd.append('Gia_cuoc', priceLabel());
+      fd.append('Ghi_chu', noteText);
       const res = await fetch(FORMSPREE_ENDPOINT, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
           Accept: 'application/json',
         },
-        body: JSON.stringify({
-          _subject: `Đơn đặt xe mới từ ${phone.trim()}`,
-          'Số điện thoại khách': phone.trim(),
-          'Điểm đón': pickup.trim(),
-          'Điểm dừng': filledStops.length > 0 ? filledStops.join(' | ') : '(không có)',
-          'Điểm đến': dropoff.trim(),
-          'Ngày đón': pickupDate || todayLocalStr(),
-          'Giờ đón': pickupTime || 'Ngay bây giờ',
-          'Gói nhu cầu': need === 'full' ? 'Bao xe riêng' : need === 'goods' ? 'Gửi hàng' : 'Đi ghép xe',
-          'Loại xe': need === 'full' ? carType : 'Xe ghép 4-16 chỗ',
-          'Ghi chú khách hàng': rideNote.trim() || '(không có)',
-          'Quãng đường (km)': Math.round(distanceKm),
-          'Giá cước ước tính': priceLabel(),
-          'Nội dung đầy đủ': summary,
-        }),
+        body: fd,
       });
       if (!res.ok) throw new Error(`Formspree ${res.status}`);
       savePhone(phone.trim());
@@ -327,12 +332,11 @@ export default function App() {
     const message = buildSummary();
     try {
       await navigator.clipboard.writeText(message);
-      setToast('Đã sao chép lộ trình, đang mở Zalo...');
-      setTimeout(() => setToast(''), 2500);
     } catch {
-      // clipboard unavailable (e.g. older browsers) — still open Zalo
+      // clipboard unavailable (older browsers) — modal still shows the text to copy manually
     }
-    window.open(`https://zalo.me/${ZALO_PHONE}?msg=${encodeURIComponent(message)}`, '_blank');
+    setZaloMsg(message);
+    setShowZaloGuide(true);
   };
 
   const memberCode = phoneDigits
@@ -548,7 +552,7 @@ export default function App() {
                 </div>
                 <div className="text-right">
                   <p className="text-[10px] text-slate-400 font-medium">Giá / ghế</p>
-                  <p className="font-extrabold text-sky-600 text-[15px] leading-tight">
+                  <p className="font-bold text-sky-600 text-base leading-tight">
                     {quote.sharedMin === quote.sharedMax
                       ? formatVnd(quote.sharedMin)
                       : `${formatVnd(quote.sharedMin)} - ${formatVnd(quote.sharedMax)}`}
@@ -589,7 +593,7 @@ export default function App() {
                 </div>
                 <div className="text-right">
                   <p className="text-[10px] text-slate-400 font-medium">Giá / xe</p>
-                  <p className="font-extrabold text-amber-600 text-[15px] leading-tight">
+                  <p className="font-bold text-amber-600 text-base leading-tight">
                     {formatVnd(quote.privatePrice)}
                   </p>
                 </div>
@@ -614,7 +618,7 @@ export default function App() {
                 </div>
                 <div className="text-right">
                   <p className="text-[10px] text-slate-400 font-medium">Giá / kiện</p>
-                  <p className="font-extrabold text-emerald-600 text-[15px] leading-tight">
+                  <p className="font-bold text-emerald-600 text-base leading-tight">
                     {formatVnd(quote.goodsMin)} - {formatVnd(quote.goodsMax)}
                   </p>
                 </div>
@@ -686,17 +690,6 @@ export default function App() {
             setPhone(v);
             if (v.trim().length >= 9) savePhone(v.trim());
           }}
-          quote={quote}
-          distanceKm={distanceKm}
-          durationMin={durationMin}
-          pickup={pickup}
-          dropoff={dropoff}
-          stops={filledStops}
-          pickupDate={pickupDate}
-          pickupTime={pickupTime}
-          need={need}
-          carType={carType}
-          goodsNote={goodsNote}
           rideNote={rideNote}
           onNoteChange={setRideNote}
           submitting={submitting}
@@ -849,9 +842,33 @@ export default function App() {
 
       <IosGuideModal open={showIosGuide} onClose={() => setShowIosGuide(false)} />
 
-      {toast && (
-        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[80] bg-slate-800/90 text-white text-[12px] font-medium px-4 py-2 rounded-full shadow-lg backdrop-blur-sm">
-          {toast}
+      {showZaloGuide && (
+        <div className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl p-5 max-w-sm w-full space-y-3 border border-sky-100">
+            <div className="flex items-start gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5">
+              <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
+              <p className="text-[12px] text-emerald-700 font-medium leading-relaxed">
+                Đã sao chép sẵn nội dung đặt xe! Bạn chỉ cần bấm nút bên dưới để mở Zalo và nhấn Dán (Paste) gửi cho nhà xe
+              </p>
+            </div>
+            <div className="bg-slate-50 rounded-xl border border-slate-100 p-3 text-[12px] text-slate-600 whitespace-pre-line leading-snug max-h-52 overflow-y-auto">
+              {zaloMsg}
+            </div>
+            <a
+              href="https://zalo.me"
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-gradient-to-r from-sky-500 to-sky-600 text-white font-bold text-sm shadow-lg shadow-sky-500/40 hover:from-sky-600 hover:to-sky-700 active:scale-[0.98] transition"
+            >
+              <Send className="w-4.5 h-4.5" /> Mở ứng dụng Zalo ngay
+            </a>
+            <button
+              onClick={() => setShowZaloGuide(false)}
+              className="w-full h-11 rounded-xl bg-slate-100 text-slate-600 font-semibold text-sm hover:bg-slate-200 active:scale-[0.98] transition"
+            >
+              Đóng
+            </button>
+          </div>
         </div>
       )}
 

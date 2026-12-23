@@ -1,20 +1,9 @@
-import { Route, Clock, Plane, Users, Car, Phone, Send, Loader2, CheckCircle2, Sparkles, StickyNote } from 'lucide-react';
-import { formatVnd, formatDuration, formatDateTimeVi, type Quote, type Need } from '../lib/quote';
+import { Route, Clock, Plane, Users, Car, Phone, Send, Loader2, CheckCircle2, StickyNote } from 'lucide-react';
+import { formatDuration, type Quote, type Need } from '../lib/quote';
 
 interface BottomBarProps {
   phone: string;
   onPhoneChange: (v: string) => void;
-  quote: Quote | null;
-  distanceKm: number | null;
-  durationMin: number | null;
-  pickup: string;
-  dropoff: string;
-  stops: string[];
-  pickupDate: string;
-  pickupTime: string;
-  need: Need;
-  carType: string;
-  goodsNote: string;
   rideNote: string;
   onNoteChange: (v: string) => void;
   submitting: boolean;
@@ -27,17 +16,6 @@ interface BottomBarProps {
 export default function BottomBar({
   phone,
   onPhoneChange,
-  quote,
-  distanceKm,
-  durationMin,
-  pickup,
-  dropoff,
-  stops,
-  pickupDate,
-  pickupTime,
-  need,
-  carType,
-  goodsNote,
   rideNote,
   onNoteChange,
   submitting,
@@ -46,54 +24,8 @@ export default function BottomBar({
   onZalo,
   ready,
 }: BottomBarProps) {
-  const whenLabel = formatDateTimeVi(pickupDate, pickupTime);
-
   return (
-    <div className="px-3 mt-4 space-y-3">
-      {quote && distanceKm !== null && durationMin !== null && (
-        <div className="rounded-2xl border-2 border-sky-500 bg-gradient-to-br from-sky-50 via-white to-cyan-50 shadow-lg shadow-sky-200/50 p-4">
-          <div className="flex items-center justify-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-amber-500" />
-            <h3 className="text-[13px] font-extrabold tracking-wide text-sky-700">BÁO GIÁ TRỌN GÓI</h3>
-          </div>
-          <div className="mt-2 grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-xl bg-white/80 py-2 ring-1 ring-sky-100">
-              <p className="text-[10px] font-medium text-slate-400">Quãng đường</p>
-              <p className="text-[13px] font-extrabold text-slate-800">{Math.round(distanceKm)} km</p>
-            </div>
-            <div className="rounded-xl bg-white/80 py-2 ring-1 ring-sky-100">
-              <p className="text-[10px] font-medium text-slate-400">Thời gian</p>
-              <p className="text-[13px] font-extrabold text-slate-800">~{formatDuration(durationMin)}</p>
-            </div>
-            <div className="rounded-xl bg-white/80 py-2 ring-1 ring-sky-100">
-              <p className="text-[10px] font-medium text-slate-400">
-                {need === 'full' ? 'Giá / xe' : need === 'goods' ? 'Giá / kiện' : 'Giá / ghế'}
-              </p>
-              <p className="text-[13px] font-extrabold text-sky-600 leading-tight">
-                {need === 'full'
-                  ? formatVnd(quote.privatePrice)
-                  : need === 'goods'
-                    ? `${formatVnd(quote.goodsMin)}+`
-                    : quote.sharedMin === quote.sharedMax
-                      ? formatVnd(quote.sharedMin)
-                      : `${formatVnd(quote.sharedMin)}-${formatVnd(quote.sharedMax)}`}
-              </p>
-            </div>
-          </div>
-          <p className="mt-2 text-center text-[11px] font-medium text-slate-500">
-            Gói đang chọn: <span className="text-slate-700 font-bold">
-              {need === 'full'
-                ? `Bao xe riêng ${carType}`
-                : need === 'goods'
-                  ? 'Gửi hàng (Ship hỏa tốc 2h)'
-                  : `Đi ghép ${need === '2' ? '2 ghế' : '1 ghế'}`}
-            </span>
-            {quote.stopFee > 0 && need !== 'full' && need !== 'goods' && (
-              <span className="text-amber-600"> · Đã gồm phụ phí {formatVnd(quote.stopFee)}/điểm dừng</span>
-            )}
-          </p>
-        </div>
-      )}
+    <div className="px-3 mt-4">
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-3 space-y-2.5">
         <div>
           <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1">Ghi chú yêu cầu</p>
