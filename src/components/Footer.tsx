@@ -3,7 +3,7 @@ import { Phone, MessageCircle, Mail, Globe, Leaf } from 'lucide-react';
 export default function Footer() {
   return (
     <footer className="mt-6 bg-slate-900 text-slate-300">
-      <div className="max-w-md mx-auto px-4 py-8">
+      <div className="max-w-md mx-auto px-4 py-8 pb-28">
         <div className="md:grid md:grid-cols-2 md:gap-8 space-y-6 md:space-y-0">
           <div>
             <div className="flex items-center gap-2.5">
@@ -35,17 +35,17 @@ export default function Footer() {
             <div className="grid grid-cols-2 gap-2">
               <a
                 href="tel:0969868120"
-                className="flex items-center justify-center gap-1.5 h-11 rounded-xl bg-[#00A859] text-white font-bold text-[12px] shadow-md shadow-[#00A859]/25 hover:brightness-110 active:scale-[0.98] transition"
+                className="flex items-center justify-center gap-1.5 h-11 rounded-xl bg-[#00A859] text-white font-bold text-[12px] whitespace-nowrap shadow-md shadow-[#00A859]/25 hover:brightness-110 active:scale-[0.98] transition"
               >
-                <Phone className="w-4 h-4" /> Gọi 0969.868.120
+                <Phone className="w-4 h-4 shrink-0" /> Gọi 0969.868.120
               </a>
               <a
                 href="https://zalo.me"
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-center gap-1.5 h-11 rounded-xl bg-sky-500 text-white font-bold text-[12px] shadow-md shadow-sky-500/25 hover:bg-sky-400 active:scale-[0.98] transition"
+                className="flex items-center justify-center gap-1.5 h-11 rounded-xl bg-sky-500 text-white font-bold text-[12px] whitespace-nowrap shadow-md shadow-sky-500/25 hover:bg-sky-400 active:scale-[0.98] transition"
               >
-                <MessageCircle className="w-4 h-4" /> Chat Zalo 24/7
+                <MessageCircle className="w-4 h-4 shrink-0" /> Chat Zalo 24/7
               </a>
             </div>
             <a
