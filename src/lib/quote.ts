@@ -58,10 +58,13 @@ export function saveSettings(settings: Settings) {
 }
 
 export type Need = '1' | '2' | 'full' | 'goods';
+export type CarType = 'Xe 4 chỗ' | 'Xe 7 chỗ' | 'Xe 9 chỗ';
 
 export interface QuoteInput {
   distanceKm: number;
   need: Need;
+  carType: CarType;
+  roundTrip: boolean;
   involvesNoiBai: boolean;
   stopCount: number;
 }
@@ -70,50 +73,68 @@ export interface Quote {
   sharedMin: number;
   sharedMax: number;
   privatePrice: number;
+  privateOneWayPrice: number;
   goodsMin: number;
   goodsMax: number;
   stopFee: number;
+  roundTrip: boolean;
 }
 
 const SHARED_BASE_MIN = 150000;
 const SHARED_BASE_MAX = 200000;
 const SHARED_AIRPORT = 200000;
-const PRIVATE_BASE = 400000;
-const PRIVATE_BASE_KM = 30;
-const PRIVATE_PER_KM = 10000;
 const STOP_FEE = 30000;
 const GOODS_MIN = 100000;
 const GOODS_MAX = 150000;
 
-export function calcQuote({ distanceKm, need, involvesNoiBai, stopCount }: QuoteInput): Quote {
+function roundToTenThousand(value: number): number {
+  return Math.round(value / 10000) * 10000;
+}
+
+function calculatePrivateOneWayPrice(distanceKm: number, carType: CarType): number {
+  if (distanceKm < 25) {
+    const rates: Record<CarType, { minimum: number; perKm: number }> = {
+      'Xe 4 chỗ': { minimum: 120000, perKm: 11000 },
+      'Xe 7 chỗ': { minimum: 150000, perKm: 12500 },
+      'Xe 9 chỗ': { minimum: 250000, perKm: 16000 },
+    };
+    const rate = rates[carType];
+    return roundToTenThousand(Math.max(rate.minimum, distanceKm * rate.perKm));
+  }
+
+  if (carType === 'Xe 4 chỗ') {
+    return distanceKm <= 35 ? 350000 : roundToTenThousand(350000 + (distanceKm - 30) * 9000);
+  }
+  if (carType === 'Xe 7 chỗ') {
+    return distanceKm <= 35 ? 400000 : roundToTenThousand(400000 + (distanceKm - 30) * 9500);
+  }
+  return distanceKm <= 30 ? 600000 : roundToTenThousand(600000 + (distanceKm - 30) * 13000);
+}
+
+export function calcQuote({
+  distanceKm,
+  need,
+  carType,
+  roundTrip,
+  involvesNoiBai,
+  stopCount,
+}: QuoteInput): Quote {
   const stopFee = Math.max(0, stopCount) * STOP_FEE;
   let sharedMin = SHARED_BASE_MIN;
   let sharedMax = SHARED_BASE_MAX;
   if (involvesNoiBai) {
     sharedMin = SHARED_AIRPORT;
     sharedMax = SHARED_AIRPORT;
-  } else if (distanceKm > PRIVATE_BASE_KM) {
-    const extra = Math.round((distanceKm - PRIVATE_BASE_KM) / 5) * 5000;
-    sharedMin += extra;
-    sharedMax += extra;
   }
   sharedMin += stopFee;
   sharedMax += stopFee;
 
-  let privatePrice = PRIVATE_BASE;
-  if (distanceKm > PRIVATE_BASE_KM) {
-    privatePrice += Math.ceil(distanceKm - PRIVATE_BASE_KM) * PRIVATE_PER_KM;
-  }
-  if (need === 'full') {
-    privatePrice = Math.round((privatePrice * 1.2) / 10000) * 10000;
-  }
+  const privateOneWayPrice = calculatePrivateOneWayPrice(distanceKm, carType) + stopFee;
+  const privatePrice = roundTrip ? roundToTenThousand(privateOneWayPrice * 1.75) : privateOneWayPrice;
+  const goodsMin = GOODS_MIN;
+  const goodsMax = GOODS_MAX;
 
-  // goods: base 100k-150k per parcel, scaled slightly by distance
-  const goodsFactor = Math.min(1.5, Math.max(1, distanceKm / 40));
-  const goodsMin = Math.round((GOODS_MIN * goodsFactor) / 10000) * 10000;
-  const goodsMax = Math.max(goodsMin + 50000, Math.round((GOODS_MAX * goodsFactor) / 10000) * 10000);
-
-  return { sharedMin, sharedMax, privatePrice, goodsMin, goodsMax, stopFee };
+  return { sharedMin, sharedMax, privatePrice, privateOneWayPrice, goodsMin, goodsMax, stopFee, roundTrip };
 }
 
 export function seatsFromNeed(need: Need): string {

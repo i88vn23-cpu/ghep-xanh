@@ -6,6 +6,7 @@ export interface TripRecord {
   pickupDate: string;
   pickupTime: string;
   need: '1' | '2' | 'full' | 'goods';
+  roundTrip?: boolean;
   distanceKm: number;
   priceLabel: string;
   createdAt: string;
