@@ -88,27 +88,37 @@ const GOODS_MIN = 100000;
 const GOODS_MAX = 150000;
 
 function roundToTenThousand(value: number): number {
-  return Math.round(value / 10000) * 10000;
+  const safeValue = Number.isFinite(value) ? value : 0;
+  return Math.round(safeValue / 10000) * 10000;
 }
 
 function calculatePrivateOneWayPrice(distanceKm: number, carType: CarType): number {
-  if (distanceKm < 25) {
+  const safeDistanceKm = Number.isFinite(distanceKm) ? Math.max(0, distanceKm) : 0;
+  const safeCarType: CarType = carType in {
+    'Xe 4 chỗ': true,
+    'Xe 7 chỗ': true,
+    'Xe 9 chỗ': true,
+  }
+    ? carType
+    : 'Xe 4 chỗ';
+
+  if (safeDistanceKm < 25) {
     const rates: Record<CarType, { minimum: number; perKm: number }> = {
       'Xe 4 chỗ': { minimum: 120000, perKm: 11000 },
       'Xe 7 chỗ': { minimum: 150000, perKm: 12500 },
       'Xe 9 chỗ': { minimum: 250000, perKm: 16000 },
     };
-    const rate = rates[carType];
-    return roundToTenThousand(Math.max(rate.minimum, distanceKm * rate.perKm));
+    const rate = rates[safeCarType];
+    return roundToTenThousand(Math.max(rate.minimum, safeDistanceKm * rate.perKm));
   }
 
-  if (carType === 'Xe 4 chỗ') {
-    return distanceKm <= 35 ? 350000 : roundToTenThousand(350000 + (distanceKm - 30) * 9000);
+  if (safeCarType === 'Xe 4 chỗ') {
+    return safeDistanceKm <= 35 ? 350000 : roundToTenThousand(350000 + (safeDistanceKm - 30) * 9000);
   }
-  if (carType === 'Xe 7 chỗ') {
-    return distanceKm <= 35 ? 400000 : roundToTenThousand(400000 + (distanceKm - 30) * 9500);
+  if (safeCarType === 'Xe 7 chỗ') {
+    return safeDistanceKm <= 35 ? 400000 : roundToTenThousand(400000 + (safeDistanceKm - 30) * 9500);
   }
-  return distanceKm <= 30 ? 600000 : roundToTenThousand(600000 + (distanceKm - 30) * 13000);
+  return safeDistanceKm <= 30 ? 600000 : roundToTenThousand(600000 + (safeDistanceKm - 30) * 13000);
 }
 
 export function calcQuote({
@@ -119,22 +129,25 @@ export function calcQuote({
   involvesNoiBai,
   stopCount,
 }: QuoteInput): Quote {
-  const stopFee = Math.max(0, stopCount) * STOP_FEE;
+  const safeStopCount = Number.isFinite(stopCount) ? Math.max(0, stopCount) : 0;
+  const safeDistanceKm = Number.isFinite(distanceKm) ? Math.max(0, distanceKm) : 0;
+  const safeRoundTrip = Boolean(roundTrip);
+  const stopFee = safeStopCount * STOP_FEE;
   let sharedMin = SHARED_BASE_MIN;
   let sharedMax = SHARED_BASE_MAX;
-  if (involvesNoiBai) {
+  if (Boolean(involvesNoiBai)) {
     sharedMin = SHARED_AIRPORT;
     sharedMax = SHARED_AIRPORT;
   }
   sharedMin += stopFee;
   sharedMax += stopFee;
 
-  const privateOneWayPrice = calculatePrivateOneWayPrice(distanceKm, carType) + stopFee;
-  const privatePrice = roundTrip ? roundToTenThousand(privateOneWayPrice * 1.75) : privateOneWayPrice;
+  const privateOneWayPrice = calculatePrivateOneWayPrice(safeDistanceKm, carType) + stopFee;
+  const privatePrice = safeRoundTrip ? roundToTenThousand(privateOneWayPrice * 1.75) : privateOneWayPrice;
   const goodsMin = GOODS_MIN;
   const goodsMax = GOODS_MAX;
 
-  return { sharedMin, sharedMax, privatePrice, privateOneWayPrice, goodsMin, goodsMax, stopFee, roundTrip };
+  return { sharedMin, sharedMax, privatePrice, privateOneWayPrice, goodsMin, goodsMax, stopFee, roundTrip: safeRoundTrip };
 }
 
 export function seatsFromNeed(need: Need): string {
@@ -151,13 +164,15 @@ export function seatsFromNeed(need: Need): string {
 }
 
 export function formatVnd(n: number): string {
-  return n.toLocaleString('vi-VN') + 'đ';
+  const safeValue = Number.isFinite(n) ? n : 0;
+  return safeValue.toLocaleString('vi-VN') + 'đ';
 }
 
 export function formatDuration(min: number): string {
-  if (min < 60) return `${min} phút`;
-  const h = Math.floor(min / 60);
-  const m = min % 60;
+  const safeMinutes = Number.isFinite(min) ? Math.max(0, min) : 0;
+  if (safeMinutes < 60) return `${safeMinutes} phút`;
+  const h = Math.floor(safeMinutes / 60);
+  const m = safeMinutes % 60;
   return m === 0 ? `${h} giờ` : `${h} giờ ${m} phút`;
 }
 
@@ -210,7 +225,8 @@ export function estimateDistanceKm(pickup: string, dropoff: string): number {
 }
 
 export function estimateDurationMin(distanceKm: number): number {
-  return Math.max(20, Math.round((distanceKm / 35) * 60 / 5) * 5);
+  const safeDistanceKm = Number.isFinite(distanceKm) ? Math.max(0, distanceKm) : 0;
+  return Math.max(20, Math.round((safeDistanceKm / 35) * 60 / 5) * 5);
 }
 
 export function pad2(n: number): string {
