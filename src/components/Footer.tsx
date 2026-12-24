@@ -32,7 +32,7 @@ export default function Footer() {
             <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-3">
               Liên hệ nhanh
             </p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2 md:flex md:flex-col md:gap-2.5 md:w-full md:max-w-[240px]">
               <a
                 href="tel:0969868120"
                 className="flex items-center justify-center gap-1.5 h-11 px-3.5 rounded-xl bg-[#00A859] text-white font-bold text-[12px] whitespace-nowrap shadow-md shadow-[#00A859]/25 hover:brightness-110 active:scale-[0.98] transition"
