@@ -102,11 +102,17 @@ function calculatePrivateOneWayPrice(distanceKm: number, carType: CarType): numb
     ? carType
     : 'Xe 4 chỗ';
 
+  if (safeCarType === 'Xe 9 chỗ') {
+    if (safeDistanceKm < 25) {
+      return roundToTenThousand(Math.max(200000, safeDistanceKm * 14500));
+    }
+    return calculatePrivateOneWayPrice(safeDistanceKm, 'Xe 7 chỗ') + 120000;
+  }
+
   if (safeDistanceKm < 25) {
-    const rates: Record<CarType, { minimum: number; perKm: number }> = {
+    const rates: Record<'Xe 4 chỗ' | 'Xe 7 chỗ', { minimum: number; perKm: number }> = {
       'Xe 4 chỗ': { minimum: 120000, perKm: 11000 },
       'Xe 7 chỗ': { minimum: 150000, perKm: 12500 },
-      'Xe 9 chỗ': { minimum: 250000, perKm: 16000 },
     };
     const rate = rates[safeCarType];
     return roundToTenThousand(Math.max(rate.minimum, safeDistanceKm * rate.perKm));
@@ -115,10 +121,7 @@ function calculatePrivateOneWayPrice(distanceKm: number, carType: CarType): numb
   if (safeCarType === 'Xe 4 chỗ') {
     return safeDistanceKm <= 35 ? 350000 : roundToTenThousand(350000 + (safeDistanceKm - 30) * 9000);
   }
-  if (safeCarType === 'Xe 7 chỗ') {
-    return safeDistanceKm <= 35 ? 400000 : roundToTenThousand(400000 + (safeDistanceKm - 30) * 9500);
-  }
-  return safeDistanceKm <= 30 ? 600000 : roundToTenThousand(600000 + (safeDistanceKm - 30) * 13000);
+  return safeDistanceKm <= 35 ? 400000 : roundToTenThousand(400000 + (safeDistanceKm - 30) * 9500);
 }
 
 export function calcQuote({
@@ -142,8 +145,13 @@ export function calcQuote({
   sharedMin += stopFee;
   sharedMax += stopFee;
 
-  const privateOneWayPrice = calculatePrivateOneWayPrice(safeDistanceKm, carType) + stopFee;
-  const privatePrice = safeRoundTrip ? roundToTenThousand(privateOneWayPrice * 1.75) : privateOneWayPrice;
+  const basePrivatePrice = calculatePrivateOneWayPrice(safeDistanceKm, carType);
+  const privateOneWayPrice = basePrivatePrice + stopFee;
+  const privatePrice = carType === 'Xe 9 chỗ'
+    ? (safeRoundTrip ? roundToTenThousand(basePrivatePrice * 1.75) : basePrivatePrice) + stopFee
+    : safeRoundTrip
+      ? roundToTenThousand(privateOneWayPrice * 1.75)
+      : privateOneWayPrice;
   const goodsMin = GOODS_MIN;
   const goodsMax = GOODS_MAX;
 
