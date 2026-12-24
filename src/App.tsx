@@ -410,8 +410,8 @@ export default function App() {
     <div className="min-h-screen bg-slate-100 font-sans">
       {/* Header */}
       <header className="sticky top-0 z-40 bg-gradient-to-r from-sky-500 via-sky-500 to-cyan-500 text-white shadow-lg shadow-sky-500/25">
-        <div className="max-w-md mx-auto px-4 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="max-w-md mx-auto px-4 py-3 flex items-center justify-between gap-1.5 md:gap-3">
+          <div className="flex items-center gap-1.5 md:gap-2.5 min-w-0">
             <div className="w-10 h-10 rounded-xl overflow-hidden shrink-0 border border-white/40 shadow-sm bg-white">
               <img
                 src="/ghep-xanh-khong-nen.png"
@@ -423,18 +423,18 @@ export default function App() {
               <h1 className="font-extrabold text-lg leading-none tracking-tight">
                 GHÉP <span className="text-amber-300">XANH</span>
               </h1>
-              <p className="text-[10px] text-white/90 mt-1 truncate">
+              <p className="text-[10.5px] leading-tight text-white/90 mt-1 whitespace-nowrap">
                 Ghép ghế bao xe – Chở che hàng hóa
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 md:gap-2">
             <button
               onClick={() => {
                 if (canInstall) triggerInstall();
                 else setShowIosGuide(true);
               }}
-              className="flex items-center gap-1 px-2.5 h-9 rounded-full bg-white/15 backdrop-blur border border-white/25 text-[11px] font-bold text-white hover:bg-white/25 active:scale-95 transition"
+              className="flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 h-9 rounded-full bg-white/15 backdrop-blur border border-white/25 text-xs font-bold text-white hover:bg-white/25 active:scale-95 transition"
             >
               <Download className="w-3.5 h-3.5" /> Tải App
             </button>
