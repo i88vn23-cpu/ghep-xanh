@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Settings as SettingsIcon, Star, Download, Car, MapPin, CheckCircle2, Phone, Send } from 'lucide-react';
+import { Settings as SettingsIcon, Star, Download, Car, MapPin, CheckCircle2, Phone, Send, Copy, MessageCircle } from 'lucide-react';
 import LeafletMapView from './components/LeafletMapView';
 import { fetchPlaceCoordinates, fetchRoute, type GoongPoint } from './lib/goong';
 import { getPlace, GOONG_MAP_TILES_KEY, GOONG_REST_API_KEY, FORMSPREE_ENDPOINT } from './lib/quote';
@@ -87,6 +87,8 @@ export default function App() {
   const [lastSummary, setLastSummary] = useState('');
   const [showZaloGuide, setShowZaloGuide] = useState(false);
   const [zaloMsg, setZaloMsg] = useState('');
+  const [tripCode, setTripCode] = useState('');
+  const [copied, setCopied] = useState(false);
   const { canInstall, isIos, alreadyStandalone, triggerInstall } = useInstallPrompt();
 
   useEffect(() => {
@@ -326,6 +328,7 @@ export default function App() {
       if (!res.ok) throw new Error(`Formspree ${res.status}`);
       savePhone(phone.trim());
       setLastSummary(summary);
+      setTripCode(`GX-${Math.floor(1000 + Math.random() * 9000)}`);
       setShowSuccess(true);
       const record: TripRecord = {
         id: crypto.randomUUID(),
@@ -850,27 +853,86 @@ export default function App() {
             <p className="text-[13px] text-emerald-700 font-medium leading-relaxed">
               Ghép Xanh sẽ gọi xác nhận sau 2 phút.
             </p>
-            <div className="text-left bg-white rounded-xl border border-slate-100 p-3 text-[12px] text-slate-600 space-y-1 whitespace-pre-line leading-snug">
-              {lastSummary}
+            {tripCode && (
+              <div className="space-y-1">
+                <span className="inline-block rounded-full bg-emerald-100 border border-emerald-200 px-3.5 py-1 text-[12px] font-bold text-emerald-700">
+                  Mã chuyến: #{tripCode}
+                </span>
+                <p className="text-[11px] text-slate-500 leading-snug">
+                  Bạn có thể xem lại đơn bất cứ lúc nào tại mục Chuyến của tôi
+                </p>
+              </div>
+            )}
+            <div className="relative text-left bg-white rounded-xl border border-slate-100 p-3 pr-[76px] text-[12px] text-slate-600 space-y-1 leading-snug">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(lastSummary);
+                  } catch {
+                    // clipboard unavailable — ignore, user can still select the text
+                  }
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                }}
+                className="absolute top-2 right-2 flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-1 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100 active:scale-95 transition"
+              >
+                {copied ? (
+                  'Đã chép ✓'
+                ) : (
+                  <>
+                    <Copy className="w-3 h-3" /> Sao chép
+                  </>
+                )}
+              </button>
+              {lastSummary.split('\n').filter(Boolean).map((line, i) => {
+                const colonIdx = line.indexOf(':');
+                if (line.startsWith('•') && colonIdx > -1) {
+                  return (
+                    <p key={i}>
+                      <span className="font-bold text-slate-700">{line.slice(0, colonIdx + 1)}</span>
+                      {line.slice(colonIdx + 1)}
+                    </p>
+                  );
+                }
+                return (
+                  <p key={i} className="font-bold text-slate-800">{line}</p>
+                );
+              })}
             </div>
             <a
               href={zaloConfirmUrl}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               onClick={(e) => {
                 e.preventDefault();
-                openZalo();
+                void (async () => {
+                  try {
+                    await navigator.clipboard.writeText(lastSummary);
+                  } catch {
+                    // clipboard unavailable — still open Zalo
+                  }
+                  window.open(zaloConfirmUrl, '_blank', 'noopener,noreferrer');
+                })();
               }}
               className="flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-slate-900 font-bold text-sm shadow-lg shadow-amber-400/40 active:scale-[0.98] transition"
             >
-              <Phone className="w-4.5 h-4.5" /> Nhắn tin ngay qua Zalo (0969.868.120)
+              <MessageCircle className="w-4.5 h-4.5" /> Nhắn tin ngay qua Zalo (0969.868.120)
             </a>
-            <button
-              onClick={() => setShowSuccess(false)}
-              className="w-full h-11 rounded-xl bg-slate-100 text-slate-600 font-semibold text-sm hover:bg-slate-200 active:scale-[0.98] transition"
-            >
-              Đóng
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <a
+                href={`tel:${ZALO_PHONE}`}
+                className="flex items-center justify-center gap-1.5 h-11 rounded-xl border-2 border-[#00A859] text-[#00A859] bg-white font-bold text-sm hover:bg-emerald-50 active:scale-[0.98] transition"
+              >
+                <Phone className="w-4 h-4" /> Gọi gấp
+              </a>
+              <button
+                onClick={() => setShowSuccess(false)}
+                className="h-11 rounded-xl bg-slate-100 text-slate-600 font-bold text-sm hover:bg-slate-200 active:scale-[0.98] transition"
+              >
+                Đóng
+              </button>
+            </div>
           </div>
         </div>
       )}
