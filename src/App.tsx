@@ -116,6 +116,7 @@ export default function App() {
       setStopPoints([]);
       setRoutePolyline('');
       setGoongRoute(null);
+      setRouteLoading(false);
       return;
     }
     let cancelled = false;

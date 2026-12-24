@@ -170,6 +170,14 @@ export default function PlaceInput({
     inputRef.current?.blur();
   };
 
+  const clearInput = () => {
+    onChange('', undefined);
+    setSuggestions([]);
+    setLocalSuggestions([]);
+    setOpen(true);
+    inputRef.current?.focus();
+  };
+
   const visibleSuggestions = apiKey.trim() ? suggestions : localSuggestions;
   const shouldShow = open && (loading || visibleSuggestions.length > 0);
 
@@ -201,13 +209,21 @@ export default function PlaceInput({
         </div>
         {value && (
           <button
-            onClick={(e) => {
+            type="button"
+            onPointerDown={(e) => {
+              e.preventDefault();
               e.stopPropagation();
-              pick({ description: '', mainText: '', secondaryText: '', placeId: '' });
+              clearInput();
             }}
-            className="shrink-0 text-slate-400 hover:text-slate-600"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              clearInput();
+            }}
+            className="w-6 h-6 rounded-full bg-slate-200/80 text-slate-600 flex items-center justify-center shrink-0 hover:bg-slate-300 active:scale-95 transition"
+            aria-label={`Xóa ${label}`}
           >
-            <X className="w-4 h-4" />
+            <X className="w-3.5 h-3.5" />
           </button>
         )}
       </div>
