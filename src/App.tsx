@@ -9,6 +9,7 @@ import SettingsModal from './components/SettingsModal';
 import BottomBar, { QuoteBadge } from './components/BottomBar';
 import DateTimePicker from './components/DateTimePicker';
 import MyTrips from './components/MyTrips';
+import Footer from './components/Footer';
 import Rewards from './components/Rewards';
 import TabBar, { type Tab } from './components/TabBar';
 import { InstallBanner, IosGuideModal, useInstallPrompt } from './components/InstallPrompt';
@@ -846,6 +847,8 @@ export default function App() {
           />
         )}
       </main>
+
+      <Footer />
 
       <TabBar
         active={tab}
