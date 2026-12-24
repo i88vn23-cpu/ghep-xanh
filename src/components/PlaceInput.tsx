@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MapPin, ArrowUpDown, X, Loader2 } from 'lucide-react';
+import { GOONG_AUTOCOMPLETE_LOCATION, GOONG_AUTOCOMPLETE_RADIUS } from '../lib/quote';
 
 export interface Suggestion {
   description: string;
@@ -33,6 +34,9 @@ export default function PlaceInput({
   const [localSuggestions, setLocalSuggestions] = useState<Suggestion[]>([]);
   const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
   const boxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout>>();
 
   useEffect(() => {
@@ -78,7 +82,7 @@ export default function PlaceInput({
       try {
         const url = `https://rsapi.goong.io/Place/AutoComplete?api_key=${encodeURIComponent(
           apiKey
-        )}&input=${encodeURIComponent(text)}`;
+        )}&input=${encodeURIComponent(text)}&location=${GOONG_AUTOCOMPLETE_LOCATION}&radius=${GOONG_AUTOCOMPLETE_RADIUS}`;
         const res = await fetch(url);
         const data = await res.json();
         const predictions = Array.isArray(data?.predictions) ? data.predictions : [];
@@ -135,10 +139,35 @@ export default function PlaceInput({
   };
 
   const pick = (suggestion: Suggestion) => {
+    if (!suggestion.description) return;
     onChange(suggestion.description, suggestion.placeId || undefined);
     setOpen(false);
     setSuggestions([]);
     setLocalSuggestions([]);
+  };
+
+  // Selection fires on click only, and only if the finger did not scroll:
+  // a touch that moves more than 10px between start and end is a scroll gesture,
+  // not a pick.
+  const handleSuggestionTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    touchStartRef.current = { x: t.clientX, y: t.clientY };
+  };
+
+  const handleSuggestionTouchEnd = (suggestion: Suggestion) => (e: React.TouchEvent) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (start) {
+      const t = e.changedTouches[0];
+      const dist = Math.hypot(t.clientX - start.x, t.clientY - start.y);
+      if (dist >= 10) return; // scrolled — ignore
+    }
+    e.preventDefault();
+    pick(suggestion);
+  };
+
+  const handleListTouchMove = () => {
+    inputRef.current?.blur();
   };
 
   const visibleSuggestions = apiKey.trim() ? suggestions : localSuggestions;
@@ -162,6 +191,7 @@ export default function PlaceInput({
             {label}
           </p>
           <input
+            ref={inputRef}
             value={value}
             onChange={(e) => handleChange(e.target.value)}
             onFocus={() => setOpen(true)}
@@ -187,31 +217,36 @@ export default function PlaceInput({
           className="fixed z-[60] bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden"
           style={dropdownStyle}
         >
-          {loading && (
-            <div className="flex items-center gap-2 px-3 py-2.5 text-xs text-slate-400">
-              <Loader2 className="w-3.5 h-3.5 animate-spin" /> Đang tìm địa chỉ...
-            </div>
-          )}
-          {visibleSuggestions.map((suggestion) => (
-            <button
-              key={suggestion.description}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                pick(suggestion);
-              }}
-              className="w-full flex items-start gap-2.5 px-3.5 py-3 text-left border-b border-slate-100 last:border-b-0 hover:bg-sky-50 active:bg-sky-100"
-            >
-              <MapPin className="w-4 h-4 text-sky-500 shrink-0 mt-0.5" />
-              <span className="min-w-0 whitespace-normal break-words">
-                <span className="block text-[13px] font-bold leading-snug text-slate-800">
-                  {suggestion.mainText}
+          <div
+            ref={listRef}
+            className="max-h-[45vh] overflow-y-auto overscroll-contain"
+            onTouchMove={handleListTouchMove}
+          >
+            {loading && (
+              <div className="flex items-center gap-2 px-3 py-2.5 text-xs text-slate-400">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Đang tìm địa chỉ...
+              </div>
+            )}
+            {visibleSuggestions.map((suggestion) => (
+              <button
+                key={suggestion.description}
+                onClick={() => pick(suggestion)}
+                onTouchStart={handleSuggestionTouchStart}
+                onTouchEnd={handleSuggestionTouchEnd(suggestion)}
+                className="w-full flex items-start gap-2.5 px-3.5 py-3 text-left border-b border-slate-100 last:border-b-0 hover:bg-sky-50 active:bg-sky-100"
+              >
+                <MapPin className="w-4 h-4 text-sky-500 shrink-0 mt-0.5" />
+                <span className="min-w-0 whitespace-normal break-words">
+                  <span className="block text-[13px] font-bold leading-snug text-slate-800">
+                    {suggestion.mainText}
+                  </span>
+                  <span className="block mt-0.5 text-[11px] font-normal leading-relaxed text-slate-500 whitespace-normal break-words">
+                    {suggestion.secondaryText}
+                  </span>
                 </span>
-                <span className="block mt-0.5 text-[11px] font-normal leading-relaxed text-slate-500 whitespace-normal break-words">
-                  {suggestion.secondaryText}
-                </span>
-              </span>
-            </button>
-          ))}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>

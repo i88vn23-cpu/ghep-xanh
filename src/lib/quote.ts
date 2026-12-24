@@ -12,6 +12,11 @@ export const GOONG_REST_API_KEY = 'rv0CEK9z5qAbrsNcUsZUiuew6CqVLQ1v10kdoeFC';
 // Replace the form id below with the one from your formspree.io dashboard.
 export const FORMSPREE_ENDPOINT = 'https://formspree.io/f/mkjbpqga';
 
+// Location bias for Place Autocomplete: center ~Bình Xuyên (Vĩnh Phúc), 80km radius
+// so Vĩnh Phúc / Phú Thọ / Hà Nội places rank first for short keywords.
+export const GOONG_AUTOCOMPLETE_LOCATION = '21.2985,105.6669';
+export const GOONG_AUTOCOMPLETE_RADIUS = '80000';
+
 export interface Place {
   name: string;
   shortName: string;
