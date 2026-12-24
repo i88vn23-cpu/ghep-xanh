@@ -664,6 +664,7 @@ export default function App() {
           onBook={book}
           onZalo={openZalo}
           ready={ready}
+          routeReady={Boolean(pickup.trim() && dropoff.trim())}
         />
 
         {/* favorite-address star bar */}
