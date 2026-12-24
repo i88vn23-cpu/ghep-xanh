@@ -40,9 +40,9 @@ export default function Footer() {
                 <Phone className="w-4 h-4 shrink-0" /> Gọi 0969.868.120
               </a>
               <a
-                href="https://zalo.me"
+                href="https://zalo.me/0969868120"
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="flex items-center justify-center gap-1.5 h-11 px-3.5 rounded-xl bg-sky-500 text-white font-bold text-[12px] whitespace-nowrap shadow-md shadow-sky-500/25 hover:bg-sky-400 active:scale-[0.98] transition"
               >
                 <MessageCircle className="w-4 h-4 shrink-0" /> Chat Zalo 24/7
