@@ -578,7 +578,7 @@ export default function App() {
               </p>
               {need === 'full' && roundTrip && (
                 <p className="mt-1 text-center text-[11px] font-bold text-amber-600">
-                  Đã áp dụng ưu đãi giảm 25% chiều về trong ngày
+                  Đã áp dụng ưu đãi giảm 20% chiều về trong ngày
                 </p>
               )}
             </div>

@@ -104,24 +104,24 @@ function calculatePrivateOneWayPrice(distanceKm: number, carType: CarType): numb
 
   if (safeCarType === 'Xe 9 chỗ') {
     if (safeDistanceKm < 25) {
-      return roundToTenThousand(Math.max(200000, safeDistanceKm * 14500));
+      return roundToTenThousand(Math.max(350000, safeDistanceKm * 14500 - 50000));
     }
-    return calculatePrivateOneWayPrice(safeDistanceKm, 'Xe 7 chỗ') + 120000;
+    return calculatePrivateOneWayPrice(safeDistanceKm, 'Xe 7 chỗ') + 100000;
   }
 
   if (safeDistanceKm < 25) {
     const rates: Record<'Xe 4 chỗ' | 'Xe 7 chỗ', { minimum: number; perKm: number }> = {
-      'Xe 4 chỗ': { minimum: 120000, perKm: 11000 },
-      'Xe 7 chỗ': { minimum: 150000, perKm: 12500 },
+      'Xe 4 chỗ': { minimum: 200000, perKm: 11000 },
+      'Xe 7 chỗ': { minimum: 250000, perKm: 12500 },
     };
     const rate = rates[safeCarType];
-    return roundToTenThousand(Math.max(rate.minimum, safeDistanceKm * rate.perKm));
+    return roundToTenThousand(Math.max(rate.minimum, safeDistanceKm * rate.perKm - 50000));
   }
 
   if (safeCarType === 'Xe 4 chỗ') {
-    return safeDistanceKm <= 35 ? 350000 : roundToTenThousand(350000 + (safeDistanceKm - 30) * 9000);
+    return safeDistanceKm <= 35 ? 300000 : roundToTenThousand(300000 + (safeDistanceKm - 30) * 9000);
   }
-  return safeDistanceKm <= 35 ? 400000 : roundToTenThousand(400000 + (safeDistanceKm - 30) * 9500);
+  return safeDistanceKm <= 35 ? 350000 : roundToTenThousand(350000 + (safeDistanceKm - 30) * 9500);
 }
 
 export function calcQuote({
@@ -148,9 +148,9 @@ export function calcQuote({
   const basePrivatePrice = calculatePrivateOneWayPrice(safeDistanceKm, carType);
   const privateOneWayPrice = basePrivatePrice + stopFee;
   const privatePrice = carType === 'Xe 9 chỗ'
-    ? (safeRoundTrip ? roundToTenThousand(basePrivatePrice * 1.75) : basePrivatePrice) + stopFee
+    ? (safeRoundTrip ? roundToTenThousand(basePrivatePrice * 1.8) : basePrivatePrice) + stopFee
     : safeRoundTrip
-      ? roundToTenThousand(privateOneWayPrice * 1.75)
+      ? roundToTenThousand(privateOneWayPrice * 1.8)
       : privateOneWayPrice;
   const goodsMin = GOODS_MIN;
   const goodsMax = GOODS_MAX;
