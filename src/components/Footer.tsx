@@ -3,8 +3,8 @@ import { Phone, MessageCircle, Mail, Globe, Leaf } from 'lucide-react';
 export default function Footer() {
   return (
     <footer className="mt-6 bg-slate-900 text-slate-300">
-      <div className="max-w-md mx-auto px-4 py-8 pb-28">
-        <div className="md:grid md:grid-cols-2 md:gap-8 space-y-6 md:space-y-0">
+      <div className="max-w-md mx-auto px-4 py-8 pb-20">
+        <div className="md:grid md:grid-cols-[1.2fr_1fr] md:gap-8 space-y-6 md:space-y-0">
           <div>
             <div className="flex items-center gap-2.5">
               <div className="w-10 h-10 rounded-xl overflow-hidden shrink-0 bg-white ring-1 ring-[#00A859]/40">
@@ -28,14 +28,14 @@ export default function Footer() {
             </p>
           </div>
 
-          <div className="md:pt-1">
+          <div className="md:pt-1 md:min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-3">
               Liên hệ nhanh
             </p>
             <div className="grid grid-cols-2 gap-2">
               <a
                 href="tel:0969868120"
-                className="flex items-center justify-center gap-1.5 h-11 rounded-xl bg-[#00A859] text-white font-bold text-[12px] whitespace-nowrap shadow-md shadow-[#00A859]/25 hover:brightness-110 active:scale-[0.98] transition"
+                className="flex items-center justify-center gap-1.5 h-11 px-3.5 rounded-xl bg-[#00A859] text-white font-bold text-[12px] whitespace-nowrap shadow-md shadow-[#00A859]/25 hover:brightness-110 active:scale-[0.98] transition"
               >
                 <Phone className="w-4 h-4 shrink-0" /> Gọi 0969.868.120
               </a>
@@ -43,7 +43,7 @@ export default function Footer() {
                 href="https://zalo.me"
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-center gap-1.5 h-11 rounded-xl bg-sky-500 text-white font-bold text-[12px] whitespace-nowrap shadow-md shadow-sky-500/25 hover:bg-sky-400 active:scale-[0.98] transition"
+                className="flex items-center justify-center gap-1.5 h-11 px-3.5 rounded-xl bg-sky-500 text-white font-bold text-[12px] whitespace-nowrap shadow-md shadow-sky-500/25 hover:bg-sky-400 active:scale-[0.98] transition"
               >
                 <MessageCircle className="w-4 h-4 shrink-0" /> Chat Zalo 24/7
               </a>
