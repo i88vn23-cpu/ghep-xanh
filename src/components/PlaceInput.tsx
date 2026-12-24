@@ -184,8 +184,10 @@ export default function PlaceInput({
   return (
     <div ref={boxRef} className="relative flex-1 min-w-0">
       <div
-        className={`flex items-center gap-1.5 md:gap-2.5 bg-slate-100 rounded-xl px-2.5 md:px-3 py-2 border-2 transition-colors ${
-          open ? 'border-sky-400 bg-white' : 'border-transparent'
+        className={`flex items-center gap-1.5 md:gap-2.5 bg-slate-50/70 rounded-xl px-2.5 md:px-3 py-2 border transition-colors ${
+          open
+            ? 'border-[#00A859] ring-2 ring-[#00A859]/20 bg-white'
+            : 'border-slate-300'
         }`}
         onClick={() => setOpen(true)}
       >
@@ -195,7 +197,7 @@ export default function PlaceInput({
           <MapPin className={`w-4 h-4 shrink-0 ${dotColor}`} />
         )}
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide leading-none mb-0.5">
+          <p className="text-[10px] font-bold text-slate-700 uppercase tracking-wide leading-none mb-0.5">
             {label}
           </p>
           <input
@@ -204,7 +206,7 @@ export default function PlaceInput({
             onChange={(e) => handleChange(e.target.value)}
             onFocus={() => setOpen(true)}
             placeholder={placeholder}
-            className="w-full bg-transparent outline-none text-[13px] md:text-sm font-medium text-slate-800 placeholder:text-slate-400 placeholder:font-normal"
+            className="w-full bg-transparent outline-none text-[13px] md:text-sm font-medium text-slate-800 placeholder:text-slate-600 placeholder:font-medium"
           />
         </div>
         {value && (

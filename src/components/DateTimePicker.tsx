@@ -34,8 +34,8 @@ export default function DateTimePicker({ date, time, onDateChange, onTimeChange 
     <div className="space-y-2">
       <div className="flex gap-2">
         {/* date picker */}
-        <div className="flex-1 min-w-0 bg-slate-100 rounded-xl px-3 py-1.5 border-2 border-transparent focus-within:border-sky-400 focus-within:bg-white transition-colors">
-          <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide leading-none mb-0.5 flex items-center gap-1">
+        <div className="flex-1 min-w-0 bg-slate-50/70 rounded-xl px-3 py-1.5 border border-slate-300 focus-within:border-[#00A859] focus-within:ring-2 focus-within:ring-[#00A859]/20 focus-within:bg-white transition-colors">
+          <p className="text-[10px] font-bold text-slate-700 uppercase tracking-wide leading-none mb-0.5 flex items-center gap-1">
             <CalendarDays className="w-3 h-3" /> Ngày đón
           </p>
           <input
@@ -47,15 +47,15 @@ export default function DateTimePicker({ date, time, onDateChange, onTimeChange 
         </div>
 
         {/* time picker (24h, 30-min quick slots + custom) */}
-        <div className="flex-1 min-w-0 relative bg-slate-100 rounded-xl px-3 py-1.5 border-2 border-transparent focus-within:border-sky-400 focus-within:bg-white transition-colors">
-          <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide leading-none mb-0.5 flex items-center gap-1">
+        <div className="flex-1 min-w-0 relative bg-slate-50/70 rounded-xl px-3 py-1.5 border border-slate-300 focus-within:border-[#00A859] focus-within:ring-2 focus-within:ring-[#00A859]/20 focus-within:bg-white transition-colors">
+          <p className="text-[10px] font-bold text-slate-700 uppercase tracking-wide leading-none mb-0.5 flex items-center gap-1">
             <Clock className="w-3 h-3" /> Giờ đón (24h)
           </p>
           <select
             value={selectValue}
             onChange={(e) => handleSelect(e.target.value)}
             className={`w-full appearance-none bg-transparent outline-none text-[13px] font-medium pr-5 ${
-              time ? 'text-slate-800' : 'text-slate-400'
+              time ? 'text-slate-800' : 'text-slate-600 font-medium'
             }`}
           >
             <option value="">Chọn giờ...</option>
@@ -105,14 +105,14 @@ export default function DateTimePicker({ date, time, onDateChange, onTimeChange 
 
       {/* quick date buttons */}
       <div>
-        <p className="mb-1 text-[11px] font-semibold text-slate-600">Chọn nhanh ngày đi:</p>
+        <p className="mb-1 text-[11px] font-bold text-slate-700">Chọn nhanh ngày đi:</p>
         <div className="flex gap-1.5">
         <button
           onClick={() => onDateChange(todayLocalStr())}
           className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition active:scale-95 ${
             date === todayLocalStr()
               ? 'bg-sky-500 border-sky-500 text-white'
-              : 'bg-white border-slate-200 text-slate-600 hover:border-sky-400 hover:text-sky-600'
+              : 'bg-white border-slate-300 text-slate-800 hover:border-sky-400 hover:text-sky-600'
           }`}
         >
           Hôm nay
@@ -122,7 +122,7 @@ export default function DateTimePicker({ date, time, onDateChange, onTimeChange 
           className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition active:scale-95 ${
             date === tomorrowLocalStr()
               ? 'bg-sky-500 border-sky-500 text-white'
-              : 'bg-white border-slate-200 text-slate-600 hover:border-sky-400 hover:text-sky-600'
+              : 'bg-white border-slate-300 text-slate-800 hover:border-sky-400 hover:text-sky-600'
           }`}
         >
           Ngày mai
@@ -132,7 +132,7 @@ export default function DateTimePicker({ date, time, onDateChange, onTimeChange 
           className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition active:scale-95 ${
             date === dayAfterTomorrowLocalStr()
               ? 'bg-sky-500 border-sky-500 text-white'
-              : 'bg-white border-slate-200 text-slate-600 hover:border-sky-400 hover:text-sky-600'
+              : 'bg-white border-slate-300 text-slate-800 hover:border-sky-400 hover:text-sky-600'
           }`}
         >
           Ngày kia

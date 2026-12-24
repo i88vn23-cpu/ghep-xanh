@@ -473,7 +473,7 @@ export default function App() {
         <section className="relative z-10 -mt-6 px-3">
           <div
             data-route-card
-            className="bg-white rounded-2xl shadow-xl shadow-slate-300/40 border border-slate-100 p-4 space-y-3"
+            className="bg-white rounded-2xl shadow-xl shadow-slate-900/10 border border-slate-200/80 p-4 space-y-3"
           >
             <div className="flex gap-2">
               <PlaceInput
@@ -516,7 +516,7 @@ export default function App() {
 
             {/* need options */}
             <div>
-              <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">
+              <p className="text-[10px] font-bold text-slate-700 uppercase tracking-wide mb-1.5">
                 Nhu cầu
               </p>
               <div className="grid grid-cols-4 gap-1.5">
@@ -524,16 +524,16 @@ export default function App() {
                   <button
                     key={opt.value}
                     onClick={() => setNeed(opt.value)}
-                    className={`rounded-xl py-2 px-1 text-center transition-all border-2 ${
+                    className={`rounded-xl py-2 px-1 text-center transition-all border ${
                       need === opt.value
                         ? 'border-sky-500 bg-sky-50 shadow-sm'
-                        : 'border-transparent bg-slate-100 hover:bg-slate-200'
+                        : 'border-slate-300 bg-white hover:bg-slate-50'
                     }`}
                   >
                     <span className="block text-base leading-tight">{opt.icon}</span>
                     <span
                       className={`block text-[11px] font-semibold mt-0.5 ${
-                        need === opt.value ? 'text-sky-700' : 'text-slate-500'
+                        need === opt.value ? 'text-sky-700' : 'text-slate-800'
                       }`}
                     >
                       {opt.label}
