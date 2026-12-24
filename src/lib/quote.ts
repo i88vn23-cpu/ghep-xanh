@@ -59,6 +59,7 @@ export function saveSettings(settings: Settings) {
 
 export type Need = '1' | '2' | 'full' | 'goods';
 export type CarType = 'Xe 4 chỗ' | 'Xe 7 chỗ' | 'Xe 9 chỗ';
+export type StopKind = 'pickup' | 'dropoff';
 
 export interface QuoteInput {
   distanceKm: number;

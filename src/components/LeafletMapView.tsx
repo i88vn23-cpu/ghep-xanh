@@ -12,6 +12,7 @@ interface LeafletMapViewProps {
   pickupPoint: MapPoint | null;
   dropoffPoint: MapPoint | null;
   stopPoints: MapPoint[];
+  stopKinds?: ('pickup' | 'dropoff')[];
   polyline: string;
 }
 
@@ -86,7 +87,7 @@ function FitBounds({ points }: { points: MapPoint[] }) {
   return null;
 }
 
-export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, polyline }: LeafletMapViewProps) {
+export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, stopKinds = [], polyline }: LeafletMapViewProps) {
   const points = useMemo(
     () =>
       [...(pickupPoint ? [pickupPoint] : []), ...stopPoints, ...(dropoffPoint ? [dropoffPoint] : [])]
@@ -128,12 +129,14 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
           <Popup>Điểm đón</Popup>
         </Marker>
       )}
-{stopPoints.map((p, i) => (
-
-        <Marker key={`${p.lat}-${p.lng}-${i}`} position={[p.lat, p.lng]} icon={makePin('#f59e0b', `D${i + 1}`)}>
-          <Popup>Điểm dừng {i + 1}</Popup>
-        </Marker>
-      ))}
+{stopPoints.map((p, i) => {
+        const isPickup = stopKinds[i] === 'pickup';
+        return (
+          <Marker key={`${p.lat}-${p.lng}-${i}`} position={[p.lat, p.lng]} icon={isPickup ? makePin('#00A859', `Đ${i + 1}`) : makePin('#f97316', `T${i + 1}`)}>
+            <Popup>{isPickup ? `Điểm đón thêm ${i + 1}` : `Điểm trả thêm ${i + 1}`}</Popup>
+          </Marker>
+        );
+      })}
       {dropoffPoint && (
         <Marker position={[dropoffPoint.lat, dropoffPoint.lng]} icon={makePin('#f43f5e', 'Đến')}>
           <Popup>Điểm đến</Popup>

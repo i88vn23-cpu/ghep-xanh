@@ -3,6 +3,7 @@ export interface TripRecord {
   pickup: string;
   dropoff: string;
   stops: string[];
+  stopKinds?: ('pickup' | 'dropoff')[];
   pickupDate: string;
   pickupTime: string;
   need: '1' | '2' | 'full' | 'goods';

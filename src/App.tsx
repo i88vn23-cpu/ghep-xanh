@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Settings as SettingsIcon, Star, Download, Car, MapPin, CheckCircle2, Phone, Send, Copy, MessageCircle } from 'lucide-react';
 import LeafletMapView from './components/LeafletMapView';
 import { fetchPlaceCoordinates, fetchRoute, type GoongPoint } from './lib/goong';
-import { getPlace, GOONG_MAP_TILES_KEY, GOONG_REST_API_KEY, FORMSPREE_ENDPOINT } from './lib/quote';
+import { getPlace, GOONG_MAP_TILES_KEY, GOONG_REST_API_KEY, FORMSPREE_ENDPOINT, type StopKind } from './lib/quote';
 import PlaceInput, { SwapButton } from './components/PlaceInput';
 import StopsEditor from './components/StopsEditor';
 import SettingsModal from './components/SettingsModal';
@@ -56,6 +56,7 @@ export default function App() {
   const [pickup, setPickup] = useState('');
   const [dropoff, setDropoff] = useState('');
   const [stops, setStops] = useState<string[]>([]);
+  const [stopKinds, setStopKinds] = useState<StopKind[]>([]);
   const [pickupPlaceId, setPickupPlaceId] = useState('');
   const [dropoffPlaceId, setDropoffPlaceId] = useState('');
   const [stopPlaceIds, setStopPlaceIds] = useState<string[]>([]);
@@ -80,6 +81,7 @@ export default function App() {
   const [pickupPoint, setPickupPoint] = useState<GoongPoint | null>(null);
   const [dropoffPoint, setDropoffPoint] = useState<GoongPoint | null>(null);
   const [stopPoints, setStopPoints] = useState<GoongPoint[]>([]);
+  const [stopPointKinds, setStopPointKinds] = useState<StopKind[]>([]);
   const [routePolyline, setRoutePolyline] = useState('');
   const [routeLoading, setRouteLoading] = useState(false);
   const [goongRoute, setGoongRoute] = useState<{ distanceKm: number; durationMin: number } | null>(null);
@@ -101,6 +103,12 @@ export default function App() {
   const from = getPlace(pickup);
   const to = getPlace(dropoff);
   const filledStops = stops.filter((s) => s.trim());
+  const filledStopKinds = stops
+    .map((s, i) => ({ s, kind: stopKinds[i] === 'pickup' ? ('pickup' as const) : ('dropoff' as const) }))
+    .filter((x) => x.s.trim())
+    .map((x) => x.kind);
+  const pickupExtraStops = filledStops.filter((_, i) => filledStopKinds[i] === 'pickup');
+  const dropoffExtraStops = filledStops.filter((_, i) => filledStopKinds[i] === 'dropoff');
   const involvesNoiBai =
     pickup === 'Sân bay Nội Bài' ||
     dropoff === 'Sân bay Nội Bài' ||
@@ -116,6 +124,7 @@ export default function App() {
       setPickupPoint(null);
       setDropoffPoint(null);
       setStopPoints([]);
+      setStopPointKinds([]);
       setRoutePolyline('');
       setGoongRoute(null);
       setRouteLoading(false);
@@ -124,24 +133,29 @@ export default function App() {
     let cancelled = false;
     setRouteLoading(true);
     (async () => {
-      const descs = [p, ...filledStops, d];
-      const entries = descs.map((description, i) => ({
-        description,
-        placeId: [pickupPlaceId, ...stopPlaceIds, dropoffPlaceId][i] || undefined,
-      }));
+      // Route order: extra pickups first, then origin, dropoffs, final destination
+      const ordered = [...pickupExtraStops, p, ...dropoffExtraStops, d];
+      const orderedKinds = [
+        ...pickupExtraStops.map(() => 'pickup' as const),
+        'pickup' as const,
+        ...dropoffExtraStops.map(() => 'dropoff' as const),
+        'dropoff' as const,
+      ];
+      const entries = ordered.map((description) => ({ description }));
       const coords = await fetchPlaceCoordinates(entries, apiKey);
       if (cancelled) return;
       const pickupCoord = coords[0];
       const dropoffCoord = coords[coords.length - 1];
-      const stopCoords = coords.slice(1, -1);
+      const middleCoords = coords.slice(1, -1);
       setPickupPoint(pickupCoord?.point ?? null);
       setDropoffPoint(dropoffCoord?.point ?? null);
-      setStopPoints(stopCoords.map((c) => c!.point).filter(Boolean));
+      setStopPoints(middleCoords.map((c) => c!.point).filter(Boolean));
+      setStopPointKinds(orderedKinds.slice(1, -1));
       if (pickupCoord && dropoffCoord) {
         const route = await fetchRoute(
           pickupCoord.point,
           dropoffCoord.point,
-          stopCoords.map((c) => c!.point),
+          middleCoords.map((c) => c!.point),
           apiKey
         );
         if (cancelled) return;
@@ -198,15 +212,20 @@ export default function App() {
 
   const addStop = () => {
     setStops((s) => [...s, '']);
+    setStopKinds((k) => [...k, 'dropoff']);
     setStopPlaceIds((s) => [...s, '']);
   };
   const removeStop = (i: number) => {
     setStops((s) => s.filter((_, idx) => idx !== i));
+    setStopKinds((k) => k.filter((_, idx) => idx !== i));
     setStopPlaceIds((s) => s.filter((_, idx) => idx !== i));
   };
   const changeStop = (i: number, v: string, placeId?: string) => {
     setStops((s) => s.map((old, idx) => (idx === i ? v : old)));
     setStopPlaceIds((s) => s.map((old, idx) => (idx === i ? placeId || '' : old)));
+  };
+  const changeStopKind = (i: number, kind: StopKind) => {
+    setStopKinds((k) => k.map((old, idx) => (idx === i ? kind : old)));
   };
 
   const changePickup = (v: string, placeId?: string) => {
@@ -233,6 +252,19 @@ export default function App() {
     return 'Từ 150.000đ/ghế';
   };
 
+  const stopSummaryLines = () => {
+    let pickupNo = 0;
+    let dropoffNo = 0;
+    return filledStops.map((s, i) => {
+      if (filledStopKinds[i] === 'pickup') {
+        pickupNo += 1;
+        return `Điểm đón ${pickupNo}: ${s}`;
+      }
+      dropoffNo += 1;
+      return `Điểm trả ${dropoffNo}: ${s}`;
+    });
+  };
+
   const buildSummary = () => {
     const pkg =
       need === 'full'
@@ -246,7 +278,7 @@ export default function App() {
       `• Loại xe: ${need === 'full' ? carType : 'Xe ghép 4-16 chỗ'}\n` +
       `• Điểm đón: ${pickup.trim()}\n` +
       (filledStops.length > 0
-        ? filledStops.map((s, i) => `• Điểm dừng ${i + 1}: ${s}\n`).join('')
+        ? stopSummaryLines().map((s) => `• ${s}\n`).join('')
         : '') +
       `• Điểm đến: ${dropoff.trim()}\n` +
       `• Ngày giờ đón: ${formatDateTimeVi(pickupDate, pickupTime) || 'Ngay bây giờ'}\n` +
@@ -268,7 +300,7 @@ export default function App() {
     return (
       `Đặt xe: ${serviceName}` +
       ` | Đón: ${pickup.trim()}` +
-      (filledStops.length > 0 ? ` (dừng qua: ${filledStops.join(', ')})` : '') +
+      (filledStops.length > 0 ? ` (${stopSummaryLines().join(', ')})` : '') +
       ` | Đến: ${dropoff.trim()}` +
       ` | Giờ: ${when}` +
       ` | SĐT: ${phone.trim()}` +
@@ -312,7 +344,7 @@ export default function App() {
       fd.append('So_dien_thoai', phone.trim());
       fd.append('Dich_vu', serviceName);
       fd.append('Diem_don', pickup.trim());
-      fd.append('Diem_dung', filledStops.length > 0 ? filledStops.join(' | ') : '(không có)');
+      fd.append('Diem_dung', filledStops.length > 0 ? stopSummaryLines().join(' | ') : '(không có)');
       fd.append('Diem_den', dropoff.trim());
       fd.append('Thoi_gian', `${pickupDate || todayLocalStr()} lúc ${pickupTime || 'Ngay bây giờ'}`);
       fd.append('Quang_duong', `${Math.round(distanceKm)} km`);
@@ -335,8 +367,9 @@ export default function App() {
         pickup: pickup.trim(),
         dropoff: dropoff.trim(),
         stops: filledStops,
-        pickupDate,
+        stopKinds: filledStopKinds,
         pickupTime,
+        pickupDate,
         need,
         roundTrip,
         distanceKm,
@@ -393,6 +426,7 @@ export default function App() {
     setPickupPlaceId('');
     setDropoffPlaceId('');
     setStops(fav.stops.length > 0 ? fav.stops : []);
+    setStopKinds(fav.stops.map(() => 'dropoff'));
     setStopPlaceIds(fav.stops.map(() => ''));
     setTab('book');
   };
@@ -403,6 +437,7 @@ export default function App() {
     setPickupPlaceId('');
     setDropoffPlaceId('');
     setStops(trip.stops);
+    setStopKinds(trip.stopKinds && trip.stopKinds.length === trip.stops.length ? trip.stopKinds : trip.stops.map(() => 'dropoff'));
     setStopPlaceIds(trip.stops.map(() => ''));
     setNeed(trip.need);
     setRoundTrip(trip.roundTrip ?? false);
@@ -463,6 +498,7 @@ export default function App() {
                 pickupPoint={pickupPoint}
                 dropoffPoint={dropoffPoint}
                 stopPoints={stopPoints}
+                stopKinds={stopPointKinds}
                 polyline={routePolyline}
               />
               {routeLoading && (
@@ -502,11 +538,13 @@ export default function App() {
 
             <StopsEditor
               stops={stops}
+              stopKinds={stopKinds}
               max={4}
               apiKey={settings.apiKey}
               onAdd={addStop}
               onRemove={removeStop}
               onChange={changeStop}
+              onKindChange={changeStopKind}
             />
 
             {/* pickup date & time (24h, 15-min slots) */}
