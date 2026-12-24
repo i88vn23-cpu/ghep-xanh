@@ -176,7 +176,7 @@ export default function PlaceInput({
   return (
     <div ref={boxRef} className="relative flex-1 min-w-0">
       <div
-        className={`flex items-center gap-2.5 bg-slate-100 rounded-xl px-3 py-2 border-2 transition-colors ${
+        className={`flex items-center gap-1.5 md:gap-2.5 bg-slate-100 rounded-xl px-2.5 md:px-3 py-2 border-2 transition-colors ${
           open ? 'border-sky-400 bg-white' : 'border-transparent'
         }`}
         onClick={() => setOpen(true)}
@@ -196,7 +196,7 @@ export default function PlaceInput({
             onChange={(e) => handleChange(e.target.value)}
             onFocus={() => setOpen(true)}
             placeholder={placeholder}
-            className="w-full bg-transparent outline-none text-sm font-medium text-slate-800 placeholder:text-slate-400 placeholder:font-normal"
+            className="w-full bg-transparent outline-none text-[13px] md:text-sm font-medium text-slate-800 placeholder:text-slate-400 placeholder:font-normal"
           />
         </div>
         {value && (
@@ -257,7 +257,7 @@ export function SwapButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="shrink-0 self-center w-9 h-9 rounded-full bg-white border border-slate-200 shadow-sm flex items-center justify-center text-sky-600 hover:bg-sky-50 active:scale-95 transition-transform"
+      className="shrink-0 self-center mx-1 w-7 h-7 md:mx-0 md:w-9 md:h-9 rounded-full bg-white border border-slate-200 shadow-sm flex items-center justify-center text-sky-600 hover:bg-sky-50 active:scale-95 transition-transform"
       aria-label="Đảo chiều đón/trả"
     >
       <ArrowUpDown className="w-4 h-4" />
