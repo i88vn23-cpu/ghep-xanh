@@ -608,7 +608,9 @@ export default function App() {
                     ? priceLabel()
                     : need === 'goods'
                       ? 'Từ 100.000đ/đơn'
-                      : 'Từ 150.000đ/ghế'}
+                      : need === '1'
+                        ? '200.000đ – 250.000đ/ghế'
+                        : '300.000đ – 350.000đ/2 ghế'}
                 </p>
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2 text-center">
@@ -624,7 +626,11 @@ export default function App() {
               <p className="mt-3 text-center text-[11px] font-semibold leading-relaxed text-emerald-700">
                 {need === 'full'
                   ? 'Giá ước tính đã bao gồm xăng/điện, lương lái xe – Đặt xe ngay để điều phối xác nhận báo giá chuẩn sau 5 phút.'
-                  : 'Giá ước tính tùy điểm đón trả tận ngõ – Đặt xe ngay để điều phối báo giá chuẩn sau 5 phút.'}
+                  : need === 'goods'
+                    ? 'Giá ước tính tùy điểm đón trả tận ngõ – Đặt xe ngay để điều phối báo giá chuẩn sau 5 phút.'
+                    : need === '1'
+                      ? 'Áp dụng cho khách đi lẻ 1 người đón/trả tận ngõ (Chỉ còn 150.000đ/ghế khi ghép cùng khách ở điểm gần). Đặt xe ngay để điều phối xác nhận giá chuẩn sau 5 phút.'
+                      : 'Từ 150.000đ/ghế với điểm gần trục chính, điểm xa tính theo lộ trình thực tế. Mẹo: Chọn “Bao xe” đi riêng ngay lập tức chỉ nhỉnh hơn một chút!'}
               </p>
               {need === 'full' && roundTrip && (
                 <p className="mt-1 text-center text-[11px] font-bold text-amber-600">
