@@ -627,7 +627,7 @@ export default function App() {
                 {need === 'full'
                   ? 'Giá ước tính đã bao gồm xăng/điện, lương lái xe – Đặt xe ngay để điều phối xác nhận báo giá chuẩn sau 5 phút.'
                   : need === 'goods'
-                    ? 'Giá ước tính tùy điểm đón trả tận ngõ – Đặt xe ngay để điều phối báo giá chuẩn sau 5 phút.'
+                    ? 'Giá ước tính tùy điểm đón trả, kích thước to nhỏ, cồng kềnh nặng nhẹ... Đặt đơn ngay để điều phối báo giá chuẩn sau 5 phút.'
                     : need === '1'
                       ? '200k/ghế áp dụng cho khách lẻ đi 1 mình; ưu đãi còn 150k – 180k/ghế khi có 2 khách gần nhau cùng điểm đón. Đặt xe ngay để điều phối xác nhận giá chuẩn sau 5 phút.'
                       : 'Từ 150.000đ/ghế với điểm gần trục chính, điểm xa tính theo lộ trình thực tế. Mẹo: Chọn “Bao xe” đi riêng ngay lập tức chỉ nhỉnh hơn một chút!'}
