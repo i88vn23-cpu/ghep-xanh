@@ -165,6 +165,7 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
       center={DEFAULT_CENTER}
       zoom={12}
       scrollWheelZoom={false}
+      preferCanvas
       className="w-full h-full bg-slate-100 z-0"
       attributionControl={false}
     >

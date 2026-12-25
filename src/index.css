@@ -46,6 +46,20 @@
   visibility: visible;
 }
 
+.leaflet-pane svg {
+  z-index: 450 !important;
+  pointer-events: none;
+}
+
 .leaflet-overlay-pane {
-  z-index: 400;
+  z-index: 450 !important;
+}
+
+svg.leaflet-zoom-animated path {
+  stroke-opacity: 1 !important;
+  visibility: visible !important;
+}
+
+.leaflet-canvas-container {
+  z-index: 450 !important;
 }
