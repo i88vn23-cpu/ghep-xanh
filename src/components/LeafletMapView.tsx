@@ -99,6 +99,7 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
   const routeCoords = useMemo(() => (polyline ? decodePolyline(polyline) : []), [polyline]);
 
   // Tier 2 fallback: OSRM public router when Goong Direction returned nothing.
+  // Coordinates follow the OSRM convention lng,lat;lat,lng separated by ';'.
   const [osrmCoords, setOsrmCoords] = useState<[number, number][]>([]);
   const pointsKey = points.map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join('|');
   useEffect(() => {
@@ -106,13 +107,17 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
     if (polyline || points.length < 2) return;
     let cancelled = false;
     const coordStr = points.map((p) => `${p.lng},${p.lat}`).join(';');
-    fetch(`https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=polyline`)
+    fetch(`https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`)
       .then((r) => r.json())
-      .then((d: { routes?: Array<{ geometry?: string }> }) => {
+      .then((d: { routes?: Array<{ geometry?: { coordinates?: [number, number][] } }> }) => {
         if (cancelled) return;
-        const enc = d?.routes?.[0]?.geometry;
-        if (typeof enc === 'string' && enc.length > 0) {
-          setOsrmCoords(decodePolyline(enc));
+        const coords = d?.routes?.[0]?.geometry?.coordinates;
+        if (Array.isArray(coords) && coords.length > 1) {
+          // GeoJSON pairs are [lng, lat] — flip each pair for Leaflet [lat, lng].
+          const flipped = coords
+            .filter((c) => Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]))
+            .map((c) => [c[1], c[0]] as [number, number]);
+          if (flipped.length > 1) setOsrmCoords(flipped);
         }
       })
       .catch(() => {
@@ -142,21 +147,15 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
         maxZoom={19}
       />
       <FitBounds points={points} />
-      {/* Base dashed line drawn instantly between all pins; real route draws on top when ready */}
-      {straightCoords.length > 1 && (
-        <Polyline
-          positions={straightCoords}
-          color="#059669"
-          weight={5}
-          opacity={0.9}
-          dashArray="6, 8"
-        />
+      {/* Solid direct line between pins; replaced by the real road route (Goong or OSRM) when ready */}
+      {straightCoords.length > 1 && osrmCoords.length <= 1 && routeCoords.length <= 1 && (
+        <Polyline positions={straightCoords} color="#059669" weight={5} opacity={0.95} />
       )}
       {osrmCoords.length > 1 && (
-        <Polyline positions={osrmCoords} color="#059669" weight={5} opacity={0.9} />
+        <Polyline positions={osrmCoords} color="#059669" weight={5} opacity={0.95} />
       )}
       {routeCoords.length > 1 && (
-        <Polyline positions={routeCoords} color="#059669" weight={5} opacity={0.9} />
+        <Polyline positions={routeCoords} color="#059669" weight={5} opacity={0.95} />
       )}
       {pickupPoint && (
         <Marker position={[Number(pickupPoint.lat), Number(pickupPoint.lng)]} icon={makePin('#0ea5e9', 'Đón')}>
