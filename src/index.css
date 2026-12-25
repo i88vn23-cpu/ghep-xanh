@@ -38,3 +38,14 @@
 .leaflet-container {
   font-family: inherit;
 }
+
+.leaflet-overlay-pane svg,
+.leaflet-overlay-pane path {
+  display: block;
+  opacity: 1;
+  visibility: visible;
+}
+
+.leaflet-overlay-pane {
+  z-index: 400;
+}

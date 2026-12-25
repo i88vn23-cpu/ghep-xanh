@@ -128,12 +128,6 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
     () => points.map((p) => [p.lat, p.lng] as [number, number]),
     [points]
   );
-  const allCoords = useMemo(() => {
-    if (routeCoords.length > 1) return routeCoords;
-    if (osrmCoords.length > 1) return osrmCoords;
-    return straightCoords;
-  }, [routeCoords, osrmCoords, straightCoords]);
-  const isFallbackLine = routeCoords.length <= 1 && osrmCoords.length <= 1;
 
   return (
     <MapContainer
@@ -148,15 +142,21 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
         maxZoom={19}
       />
       <FitBounds points={points} />
-      {allCoords.length > 1 && (
+      {/* Base dashed line drawn instantly between all pins; real route draws on top when ready */}
+      {straightCoords.length > 1 && (
         <Polyline
-          key={`${isFallbackLine ? 'dash' : 'route'}-${JSON.stringify(allCoords)}`}
-          positions={allCoords}
+          positions={straightCoords}
           color="#059669"
           weight={5}
           opacity={0.9}
-          dashArray={isFallbackLine ? '8, 8' : undefined}
+          dashArray="6, 8"
         />
+      )}
+      {osrmCoords.length > 1 && (
+        <Polyline positions={osrmCoords} color="#059669" weight={5} opacity={0.9} />
+      )}
+      {routeCoords.length > 1 && (
+        <Polyline positions={routeCoords} color="#059669" weight={5} opacity={0.9} />
       )}
       {pickupPoint && (
         <Marker position={[Number(pickupPoint.lat), Number(pickupPoint.lng)]} icon={makePin('#0ea5e9', 'Đón')}>
