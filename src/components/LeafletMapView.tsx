@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Polyline, Popup, useMap } from 'react-leaflet';
 import { divIcon } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -97,10 +97,43 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
   );
 
   const routeCoords = useMemo(() => (polyline ? decodePolyline(polyline) : []), [polyline]);
-  const allCoords = useMemo(
-    () => (routeCoords.length > 1 ? routeCoords : points.map((p) => [p.lat, p.lng] as [number, number])),
-    [routeCoords, points]
+
+  // Tier 2 fallback: OSRM public router when Goong Direction returned nothing.
+  const [osrmCoords, setOsrmCoords] = useState<[number, number][]>([]);
+  const pointsKey = points.map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join('|');
+  useEffect(() => {
+    setOsrmCoords([]);
+    if (polyline || points.length < 2) return;
+    let cancelled = false;
+    const coordStr = points.map((p) => `${p.lng},${p.lat}`).join(';');
+    fetch(`https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=polyline`)
+      .then((r) => r.json())
+      .then((d: { routes?: Array<{ geometry?: string }> }) => {
+        if (cancelled) return;
+        const enc = d?.routes?.[0]?.geometry;
+        if (typeof enc === 'string' && enc.length > 0) {
+          setOsrmCoords(decodePolyline(enc));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setOsrmCoords([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [polyline, pointsKey]);
+
+  const straightCoords = useMemo(
+    () => points.map((p) => [p.lat, p.lng] as [number, number]),
+    [points]
   );
+  const allCoords = useMemo(() => {
+    if (routeCoords.length > 1) return routeCoords;
+    if (osrmCoords.length > 1) return osrmCoords;
+    return straightCoords;
+  }, [routeCoords, osrmCoords, straightCoords]);
+  const isFallbackLine = routeCoords.length <= 1 && osrmCoords.length <= 1;
 
   return (
     <MapContainer
@@ -117,11 +150,12 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
       <FitBounds points={points} />
       {allCoords.length > 1 && (
         <Polyline
-          key={JSON.stringify(allCoords)}
+          key={`${isFallbackLine ? 'dash' : 'route'}-${JSON.stringify(allCoords)}`}
           positions={allCoords}
-          color="#00A859"
+          color="#059669"
           weight={5}
-          opacity={0.95}
+          opacity={0.9}
+          dashArray={isFallbackLine ? '8, 8' : undefined}
         />
       )}
       {pickupPoint && (
