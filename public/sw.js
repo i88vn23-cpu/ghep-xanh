@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ghepxanh-v1';
+const CACHE_NAME = 'ghepxanh-v2';
 const ASSETS = ['/', '/index.html', '/manifest.json', '/logo-app.png'];
 
 self.addEventListener('install', (event) => {
