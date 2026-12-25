@@ -43,11 +43,11 @@ type FavoriteLabel = 'Nhà riêng' | 'Cơ quan' | 'Khác';
 const CAR_TYPES: CarType[] = ['Xe 4 chỗ', 'Xe 7 chỗ', 'Xe 9 chỗ'];
 const ZALO_PHONE = '0969868120';
 
-const NEED_OPTIONS: { value: Need; label: string; icon: string }[] = [
-  { value: '1', label: '1 ghế', icon: '🪑' },
-  { value: '2', label: '2 ghế', icon: '👥' },
-  { value: 'full', label: 'Bao xe', icon: '🚗' },
-  { value: 'goods', label: 'Gửi hàng', icon: '📦' },
+const NEED_OPTIONS: { value: Need; label: string; icon: string; subLabel: string }[] = [
+  { value: 'full', label: 'Bao xe', icon: '🚗', subLabel: 'Đi riêng • Đón ngay' },
+  { value: '1', label: '1 ghế', icon: '🪑', subLabel: 'Đợi ghép chuyến' },
+  { value: '2', label: '2 ghế', icon: '👥', subLabel: 'Đợi ghép chuyến' },
+  { value: 'goods', label: 'Gửi hàng', icon: '📦', subLabel: 'Giao hỏa tốc' },
 ];
 
 export default function App() {
@@ -62,7 +62,7 @@ export default function App() {
   const [stopPlaceIds, setStopPlaceIds] = useState<string[]>([]);
   const [pickupDate, setPickupDate] = useState('');
   const [pickupTime, setPickupTime] = useState('');
-  const [need, setNeed] = useState<Need>('1');
+  const [need, setNeed] = useState<Need>('full');
   const [carType, setCarType] = useState<CarType>('Xe 4 chỗ');
   const [roundTrip, setRoundTrip] = useState(false);
   const [rideNote, setRideNote] = useState('');
@@ -579,6 +579,15 @@ export default function App() {
                     >
                       {opt.label}
                     </span>
+                    <span
+                      className={`block text-[9px] leading-tight mt-0.5 ${
+                        opt.value === 'full'
+                          ? 'font-bold text-[#00A859]'
+                          : 'font-medium text-slate-400'
+                      }`}
+                    >
+                      {opt.subLabel}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -620,6 +629,11 @@ export default function App() {
               {need === 'full' && roundTrip && (
                 <p className="mt-1 text-center text-[11px] font-bold text-amber-600">
                   Đã áp dụng ưu đãi giảm 20% chiều về trong ngày
+                </p>
+              )}
+              {need === 'full' && (
+                <p className="mt-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-center text-[11px] font-bold leading-relaxed text-[#00A859]">
+                  Xe điện đời mới • Đi riêng 100% không ghép khách lạ • Đón trả tận cửa đúng giờ
                 </p>
               )}
             </div>
