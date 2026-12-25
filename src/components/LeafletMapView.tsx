@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { MapContainer, TileLayer, Marker, Polyline, Popup, useMap } from 'react-leaflet';
-import { divIcon } from 'leaflet';
+import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
+import { divIcon, type Map as LeafletMap, polyline as leafletPolyline } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 export interface MapPoint {
@@ -56,6 +56,24 @@ function makePin(color: string, label: string) {
     iconSize: [16, 16],
     iconAnchor: [8, 16],
   });
+}
+
+function RouteLayer({ coords }: { coords: [number, number][] }) {
+  const map = useMap();
+  useEffect(() => {
+    if (coords.length < 2) return;
+    const line = leafletPolyline(coords, {
+      color: '#059669',
+      weight: 5,
+      opacity: 0.95,
+    });
+    line.addTo(map);
+    line.bringToFront();
+    return () => {
+      map.removeLayer(line);
+    };
+  }, [map, coords]);
+  return null;
 }
 
 function FitBounds({ points }: { points: MapPoint[] }) {
@@ -155,12 +173,7 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
         maxZoom={19}
       />
       <FitBounds points={points} />
-      {routeCoords.length > 1 && (
-        <Polyline
-          positions={routeCoords}
-          pathOptions={{ color: '#059669', weight: 5, opacity: 0.95 }}
-        />
-      )}
+      <RouteLayer coords={routeCoords} />
       {pickupPoint && (
         <Marker position={[Number(pickupPoint.lat), Number(pickupPoint.lng)]} icon={makePin('#0ea5e9', 'Đón')}>
           <Popup>Điểm đón</Popup>
