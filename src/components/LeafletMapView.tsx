@@ -58,21 +58,32 @@ function makePin(color: string, label: string) {
   });
 }
 
-function RouteLayer({ coords }: { coords: [number, number][] }) {
+function RouteLayer({ coords, debugLine }: { coords: [number, number][]; debugLine: boolean }) {
   const map = useMap();
   useEffect(() => {
-    if (coords.length < 2) return;
-    const line = leafletPolyline(coords, {
+    map.createPane('routePane');
+    const pane = map.getPane('routePane');
+    if (pane) pane.style.zIndex = '650';
+  }, [map]);
+
+  useEffect(() => {
+    const draw = debugLine && coords.length < 2
+      ? ([[21.028, 105.834], [21.317, 105.883]] as [number, number][]) // Hà Nội – Vĩnh Phúc test line
+      : coords;
+    if (draw.length < 2) return;
+    const line = leafletPolyline(draw, {
+      pane: 'routePane',
       color: '#059669',
-      weight: 5,
-      opacity: 0.95,
+      weight: 6,
+      opacity: 1,
     });
     line.addTo(map);
-    line.bringToFront();
     return () => {
       map.removeLayer(line);
     };
-  }, [map, coords]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, coords, debugLine]);
+
   return null;
 }
 
@@ -174,7 +185,7 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
         maxZoom={19}
       />
       <FitBounds points={points} />
-      <RouteLayer coords={routeCoords} />
+      <RouteLayer coords={routeCoords} debugLine={points.length < 2} />
       {pickupPoint && (
         <Marker position={[Number(pickupPoint.lat), Number(pickupPoint.lng)]} icon={makePin('#0ea5e9', 'Đón')}>
           <Popup>Điểm đón</Popup>
