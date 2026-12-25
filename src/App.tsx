@@ -514,7 +514,7 @@ export default function App() {
             data-route-card
             className="bg-white rounded-2xl shadow-xl shadow-slate-900/10 border border-slate-200/80 p-4 space-y-3"
           >
-            <div className="flex gap-2">
+            <div className="relative flex gap-1.5">
               <PlaceInput
                 label="Điểm đón"
                 icon="pickup"

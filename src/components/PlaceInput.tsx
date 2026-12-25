@@ -184,7 +184,7 @@ export default function PlaceInput({
   return (
     <div ref={boxRef} className="relative flex-1 min-w-0">
       <div
-        className={`flex items-center gap-1.5 md:gap-2.5 bg-slate-50/70 rounded-xl px-2.5 md:px-3 py-2 border transition-colors ${
+        className={`flex items-center gap-1.5 md:gap-2 bg-slate-50/70 rounded-xl px-2.5 py-3.5 min-h-[76px] border transition-colors ${
           open
             ? 'border-[#00A859] ring-2 ring-[#00A859]/20 bg-white'
             : 'border-slate-300'
@@ -275,10 +275,10 @@ export function SwapButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="shrink-0 self-center mx-1 w-7 h-7 md:mx-0 md:w-9 md:h-9 rounded-full bg-white border border-slate-200 shadow-sm flex items-center justify-center text-sky-600 hover:bg-sky-50 active:scale-95 transition-transform"
+      className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-[26px] h-[26px] rounded-full bg-white border border-slate-300 shadow-sm flex items-center justify-center text-sky-600 hover:bg-sky-50 active:scale-95 transition-transform"
       aria-label="Đảo chiều đón/trả"
     >
-      <ArrowUpDown className="w-4 h-4" />
+      <ArrowUpDown className="w-3.5 h-3.5" />
     </button>
   );
 }
