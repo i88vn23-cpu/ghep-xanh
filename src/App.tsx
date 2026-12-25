@@ -609,7 +609,7 @@ export default function App() {
                     : need === 'goods'
                       ? 'Từ 100.000đ/đơn'
                       : need === '1'
-                        ? '200.000đ – 250.000đ/ghế'
+                        ? '200.000đ/ghế'
                         : '300.000đ – 350.000đ/2 ghế'}
                 </p>
               </div>
@@ -629,7 +629,7 @@ export default function App() {
                   : need === 'goods'
                     ? 'Giá ước tính tùy điểm đón trả tận ngõ – Đặt xe ngay để điều phối báo giá chuẩn sau 5 phút.'
                     : need === '1'
-                      ? 'Áp dụng cho khách đi lẻ 1 người đón/trả tận ngõ (Chỉ còn 150.000đ/ghế khi ghép cùng khách ở điểm gần). Đặt xe ngay để điều phối xác nhận giá chuẩn sau 5 phút.'
+                      ? '200k/ghế áp dụng cho khách lẻ đi 1 mình; ưu đãi còn 150k – 180k/ghế khi có 2 khách gần nhau cùng điểm đón. Đặt xe ngay để điều phối xác nhận giá chuẩn sau 5 phút.'
                       : 'Từ 150.000đ/ghế với điểm gần trục chính, điểm xa tính theo lộ trình thực tế. Mẹo: Chọn “Bao xe” đi riêng ngay lập tức chỉ nhỉnh hơn một chút!'}
               </p>
               {need === 'full' && roundTrip && (
