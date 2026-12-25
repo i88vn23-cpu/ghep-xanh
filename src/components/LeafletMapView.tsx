@@ -96,18 +96,24 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
     [pickupPoint, dropoffPoint, stopPoints]
   );
 
-  const routeCoords = useMemo(() => (polyline ? decodePolyline(polyline) : []), [polyline]);
+  // Instant default: straight line through the pins, always rendered first.
+  const straightCoords = useMemo(
+    () => points.map((p) => [p.lat, p.lng] as [number, number]),
+    [points]
+  );
+
+  const goongCoords = useMemo(() => (polyline ? decodePolyline(polyline) : []), [polyline]);
 
   // Tier 2 fallback: OSRM public router when Goong Direction returned nothing.
-  // Coordinates follow the OSRM convention lng,lat;lat,lng separated by ';'.
+  // OSRM expects lng,lat pairs joined by ';'.
   const [osrmCoords, setOsrmCoords] = useState<[number, number][]>([]);
   const pointsKey = points.map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join('|');
   useEffect(() => {
     setOsrmCoords([]);
     if (polyline || points.length < 2) return;
     let cancelled = false;
-    const coordStr = points.map((p) => `${p.lng},${p.lat}`).join(';');
-    fetch(`https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`)
+    const coordsString = points.map((p) => `${p.lng},${p.lat}`).join(';');
+    fetch(`https://project-osrm.org/route/v1/driving/${coordsString}?overview=full&geometries=geojson`)
       .then((r) => r.json())
       .then((d: { routes?: Array<{ geometry?: { coordinates?: [number, number][] } }> }) => {
         if (cancelled) return;
@@ -129,10 +135,12 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [polyline, pointsKey]);
 
-  const straightCoords = useMemo(
-    () => points.map((p) => [p.lat, p.lng] as [number, number]),
-    [points]
-  );
+  // Displayed line: real road route (Goong first, then OSRM), else the instant straight line.
+  const routeCoords = useMemo(() => {
+    if (goongCoords.length > 1) return goongCoords;
+    if (osrmCoords.length > 1) return osrmCoords;
+    return straightCoords;
+  }, [goongCoords, osrmCoords, straightCoords]);
 
   return (
     <MapContainer
@@ -147,15 +155,11 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
         maxZoom={19}
       />
       <FitBounds points={points} />
-      {/* Solid direct line between pins; replaced by the real road route (Goong or OSRM) when ready */}
-      {straightCoords.length > 1 && osrmCoords.length <= 1 && routeCoords.length <= 1 && (
-        <Polyline positions={straightCoords} color="#059669" weight={5} opacity={0.95} />
-      )}
-      {osrmCoords.length > 1 && (
-        <Polyline positions={osrmCoords} color="#059669" weight={5} opacity={0.95} />
-      )}
       {routeCoords.length > 1 && (
-        <Polyline positions={routeCoords} color="#059669" weight={5} opacity={0.95} />
+        <Polyline
+          positions={routeCoords}
+          pathOptions={{ color: '#059669', weight: 5, opacity: 0.95 }}
+        />
       )}
       {pickupPoint && (
         <Marker position={[Number(pickupPoint.lat), Number(pickupPoint.lng)]} icon={makePin('#0ea5e9', 'Đón')}>
