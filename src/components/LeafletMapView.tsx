@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
-import { divIcon, type Map as LeafletMap, polyline as leafletPolyline } from 'leaflet';
+import { divIcon } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 export interface MapPoint {
@@ -58,33 +58,63 @@ function makePin(color: string, label: string) {
   });
 }
 
-function RouteLayer({ coords, debugLine }: { coords: [number, number][]; debugLine: boolean }) {
-  const map = useMap();
+// Draws the route as a plain absolutely-positioned SVG stacked over the map
+// (same HTML layering that already works for the pins), bypassing Leaflet's
+// vector renderers entirely — map events move the SVG instead of Leaflet.
+function RouteOverlay({ map, coords, debugLine }: { map: L.Map; coords: [number, number][]; debugLine: boolean }) {
+  const [version, setVersion] = useState(0);
+
   useEffect(() => {
-    map.createPane('routePane');
-    const pane = map.getPane('routePane');
-    if (pane) pane.style.zIndex = '650';
+    const bump = () => setVersion((v) => v + 1);
+    map.on('move zoom viewreset resize', bump);
+    return () => {
+      map.off('move zoom viewreset resize', bump);
+    };
   }, [map]);
 
-  useEffect(() => {
-    const draw = debugLine && coords.length < 2
-      ? ([[21.028, 105.834], [21.317, 105.883]] as [number, number][]) // Hà Nội – Vĩnh Phúc test line
-      : coords;
-    if (draw.length < 2) return;
-    const line = leafletPolyline(draw, {
-      pane: 'routePane',
-      color: '#059669',
-      weight: 6,
-      opacity: 1,
-    });
-    line.addTo(map);
-    return () => {
-      map.removeLayer(line);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, coords, debugLine]);
+  const draw = debugLine && coords.length < 2
+    ? ([[21.028, 105.834], [21.317, 105.883]] as [number, number][]) // Hà Nội – Vĩnh Phúc test line
+    : coords;
 
-  return null;
+  if (draw.length < 2) return null;
+
+  const container = map.getContainer();
+  const width = container.clientWidth;
+  const height = container.clientHeight;
+
+  // Project every coordinate into container pixels using the map's own projection.
+  const projected = draw
+    .map((c) => {
+      try {
+        return map.latLngToLayerPoint([c[0], c[1]]);
+      } catch {
+        return null;
+      }
+    })
+    .filter((p): p is L.Point => p !== null);
+
+  if (projected.length < 2) return null;
+
+  // Layer point space → container space (map pane offset).
+  const origin = map.containerPointToLayerPoint([0, 0]);
+  const pathPoints = projected.map((p) => ({
+    x: p.x - origin.x,
+    y: p.y - origin.y,
+  }));
+
+  const d = pathPoints.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+
+  return (
+    <svg
+      key={version}
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 650, overflow: 'visible' }}
+    >
+      <path d={d} fill="none" stroke="#059669" strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" opacity={1} />
+    </svg>
+  );
 }
 
 function FitBounds({ points }: { points: MapPoint[] }) {
@@ -172,39 +202,50 @@ export default function LeafletMapView({ pickupPoint, dropoffPoint, stopPoints, 
   }, [goongCoords, osrmCoords, straightCoords]);
 
   return (
-    <MapContainer
-      center={DEFAULT_CENTER}
-      zoom={12}
-      scrollWheelZoom={false}
-      preferCanvas
-      className="w-full h-full bg-slate-100 z-0"
-      attributionControl={false}
-    >
-      <TileLayer
-       url="https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}" 
-        maxZoom={19}
-      />
-      <FitBounds points={points} />
-      <RouteLayer coords={routeCoords} debugLine={points.length < 2} />
-      {pickupPoint && (
-        <Marker position={[Number(pickupPoint.lat), Number(pickupPoint.lng)]} icon={makePin('#0ea5e9', 'Đón')}>
-          <Popup>Điểm đón</Popup>
-        </Marker>
-      )}
-{stopPoints.map((p, i) => {
-        const isPickup = stopKinds[i] === 'pickup';
-        return (
-          <Marker key={`${p.lat}-${p.lng}-${i}`} position={[p.lat, p.lng]} icon={isPickup ? makePin('#00A859', `Đ${i + 1}`) : makePin('#f97316', `T${i + 1}`)}>
-            <Popup>{isPickup ? `Điểm đón thêm ${i + 1}` : `Điểm trả thêm ${i + 1}`}</Popup>
+    <div className="relative w-full h-full">
+      <MapContainer
+        center={DEFAULT_CENTER}
+        zoom={12}
+        scrollWheelZoom={false}
+        className="w-full h-full bg-slate-100 z-0"
+        attributionControl={false}
+      >
+        <TileLayer
+         url="https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}" 
+          maxZoom={19}
+        />
+        <FitBounds points={points} />
+        {pickupPoint && (
+          <Marker position={[Number(pickupPoint.lat), Number(pickupPoint.lng)]} icon={makePin('#0ea5e9', 'Đón')}>
+            <Popup>Điểm đón</Popup>
           </Marker>
-        );
-      })}
-      {dropoffPoint && (
-        <Marker position={[dropoffPoint.lat, dropoffPoint.lng]} icon={makePin('#f43f5e', 'Đến')}>
-          <Popup>Điểm đến</Popup>
-        </Marker>
-      )}
- </MapContainer>
-     
+        )}
+  {stopPoints.map((p, i) => {
+          const isPickup = stopKinds[i] === 'pickup';
+          return (
+            <Marker key={`${p.lat}-${p.lng}-${i}`} position={[p.lat, p.lng]} icon={isPickup ? makePin('#00A859', `Đ${i + 1}`) : makePin('#f97316', `T${i + 1}`)}>
+              <Popup>{isPickup ? `Điểm đón thêm ${i + 1}` : `Điểm trả thêm ${i + 1}`}</Popup>
+            </Marker>
+          );
+        })}
+        {dropoffPoint && (
+          <Marker position={[dropoffPoint.lat, dropoffPoint.lng]} icon={makePin('#f43f5e', 'Đến')}>
+            <Popup>Điểm đến</Popup>
+          </Marker>
+        )}
+        <MapWithRoute coords={routeCoords} debugLine={points.length < 2} />
+      </MapContainer>
+    </div>
   );
+}
+
+// Captures the map instance once, then hosts the overlay SVG outside Leaflet panes.
+function MapWithRoute({ coords, debugLine }: { coords: [number, number][]; debugLine: boolean }) {
+  const map = useMap();
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    setReady(true);
+  }, [map]);
+  if (!ready) return null;
+  return <RouteOverlay map={map} coords={coords} debugLine={debugLine} />;
 }
