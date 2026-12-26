@@ -649,21 +649,31 @@ export default function App() {
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 mb-1.5">
                   Loại xe (bao riêng)
                 </p>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {CAR_TYPES.map((ct) => (
-                    <button
-                      key={ct}
-                      onClick={() => setCarType(ct)}
-                      className={`rounded-xl py-2 px-1 text-center text-[12px] font-semibold transition-all border-2 ${
-                        carType === ct
-                          ? 'border-amber-500 bg-amber-50 text-amber-700 shadow-sm'
-                          : 'border-transparent bg-slate-100 text-slate-500 hover:bg-slate-200'
-                      }`}
-                    >
-                      {ct}
-                    </button>
-                  ))}
-                </div>
+                       <div className="grid grid-cols-3 gap-1.5">
+          {CAR_TYPES.map((ct) => {
+            const seatNote =
+              ct === 'Xe 4 chỗ'
+                ? 'Tối đa 4 khách'
+                : ct === 'Xe 7 chỗ'
+                ? 'Tối đa 6 khách'
+                : 'Tối đa 8 khách';
+            return (
+              <button
+                key={ct}
+                onClick={() => setCarType(ct)}
+                className={`rounded-xl py-2 px-1 text-center transition-all border-2 ${
+                  carType === ct
+                    ? 'border-amber-500 bg-amber-50 text-amber-700 shadow-sm'
+                    : 'border-transparent bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                <div className="text-[12px] font-semibold leading-tight">{ct}</div>
+                <div className="text-[10px] font-normal opacity-80 mt-0.5">{seatNote}</div>
+              </button>
+            );
+          })}
+        </div>
+
                 <label className="mt-3 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-[12px] font-semibold text-amber-700">
                   <input
                     type="checkbox"
