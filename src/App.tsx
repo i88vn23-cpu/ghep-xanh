@@ -625,7 +625,7 @@ export default function App() {
               </div>
               <p className="mt-3 text-center text-[11px] font-semibold leading-relaxed text-emerald-700">
                 {need === 'full'
-                  ? 'Giá ước tính đã bao gồm xăng/điện, lương lái xe – Đặt xe ngay để điều phối xác nhận báo giá chuẩn sau 5 phút.'
+                  ? 'Giá ước tính đã bao gồm xăng/điện, cước thực tế tùy thuộc số lượng người đi, hành lý và điểm đón/trả cụ thể. Đặt xe ngay để điều phối báo giá chuẩn sau 5 phút.'
                   : need === 'goods'
                     ? 'Giá ước tính tùy điểm đón trả, kích thước to nhỏ, cồng kềnh nặng nhẹ... Đặt đơn ngay để điều phối báo giá chuẩn sau 5 phút.'
                     : need === '1'
@@ -639,7 +639,7 @@ export default function App() {
               )}
               {need === 'full' && (
                 <p className="mt-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-center text-[11px] font-bold leading-relaxed text-[#00A859]">
-                  Xe điện đời mới • Đi riêng 100% không ghép khách lạ • Đón trả tận cửa đúng giờ
+                  Xe đời mới sạch đẹp • Đi riêng 100% không ghép khách lạ • Đón trả tận cửa đúng giờ
                 </p>
               )}
             </div>
