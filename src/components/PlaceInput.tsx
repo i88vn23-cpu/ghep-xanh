@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MapPin, ArrowUpDown, X, Loader2 } from 'lucide-react';
 import { GOONG_AUTOCOMPLETE_LOCATION, GOONG_AUTOCOMPLETE_RADIUS } from '../lib/quote';
+import { SAMPLE_PLACES } from './samplePlaces';
 
 export interface Suggestion {
   description: string;
@@ -17,6 +18,59 @@ interface PlaceInputProps {
   dotColor: string;
   apiKey: string;
   icon: 'pickup' | 'dropoff';
+}
+
+const CACHE_STORAGE_KEY = 'gx_goong_autocomplete_cache_v1';
+const memoryCache = new Map<string, Suggestion[]>();
+
+function getCachedSuggestions(query: string): Suggestion[] | null {
+  const key = query.trim().toLowerCase();
+  if (memoryCache.has(key)) return memoryCache.get(key)!;
+  try {
+    const raw = localStorage.getItem(CACHE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, { ts: number; items: Suggestion[] }>;
+    const entry = parsed[key];
+    // Lưu cache trong 7 ngày để các địa danh quen thuộc không tốn phí gọi lại
+    if (entry && Date.now() - entry.ts < 7 * 24 * 60 * 60 * 1000) {
+      memoryCache.set(key, entry.items);
+      return entry.items;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function setCachedSuggestions(query: string, items: Suggestion[]) {
+  if (!items.length) return;
+  const key = query.trim().toLowerCase();
+  memoryCache.set(key, items);
+  try {
+    const raw = localStorage.getItem(CACHE_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, { ts: number; items: Suggestion[] }>) : {};
+    const keys = Object.keys(parsed);
+    if (keys.length > 100) {
+      delete parsed[keys[0]];
+    }
+    parsed[key] = { ts: Date.now(), items };
+    localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify(parsed));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function getLocalFallbackSuggestions(text: string): Suggestion[] {
+  const q = text.trim().toLowerCase();
+  if (!q) return [];
+  return SAMPLE_PLACES.filter((place) => place.toLowerCase().includes(q))
+    .slice(0, 6)
+    .map((place) => ({
+      description: place,
+      mainText: place,
+      secondaryText: 'Địa danh phổ biến tuyến Vĩnh Phúc – Hà Nội',
+      placeId: '',
+    }));
 }
 
 export default function PlaceInput({
@@ -38,13 +92,18 @@ export default function PlaceInput({
   const listRef = useRef<HTMLDivElement>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout>>();
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    return () => {
+      document.removeEventListener('mousedown', handler);
+      if (timerRef.current) clearTimeout(timerRef.current);
+      if (abortRef.current) abortRef.current.abort();
+    };
   }, []);
 
   useEffect(() => {
@@ -72,44 +131,78 @@ export default function PlaceInput({
   }, [open, suggestions.length, localSuggestions.length]);
 
   const fetchGoong = (text: string) => {
-    if (!text.trim()) {
+    const trimmed = text.trim();
+    if (timerRef.current) clearTimeout(timerRef.current);
+    if (abortRef.current) abortRef.current.abort();
+
+    if (!trimmed) {
       setSuggestions([]);
+      setLoading(false);
       return;
     }
+
+    // 1. Kiểm tra bộ nhớ đệm (Cache) trước -> 0đ chi phí API
+    const cached = getCachedSuggestions(trimmed);
+    if (cached) {
+      setSuggestions(cached);
+      setLoading(false);
+      return;
+    }
+
+    // 2. Dưới 3 ký tự chỉ gợi ý địa danh mẫu có sẵn -> tiết kiệm lượt gọi thừa
+    if (trimmed.length < 3) {
+      setSuggestions(getLocalFallbackSuggestions(trimmed));
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
-    if (timerRef.current) clearTimeout(timerRef.current);
+    // 3. Chờ khách ngừng gõ 750ms mới gọi API 1 lần duy nhất
     timerRef.current = setTimeout(async () => {
+      const controller = new AbortController();
+      abortRef.current = controller;
       try {
         const url = `https://rsapi.goong.io/Place/AutoComplete?api_key=${encodeURIComponent(
           apiKey
-        )}&input=${encodeURIComponent(text)}&location=${GOONG_AUTOCOMPLETE_LOCATION}&radius=${GOONG_AUTOCOMPLETE_RADIUS}`;
-        const res = await fetch(url);
+        )}&input=${encodeURIComponent(trimmed)}&location=${GOONG_AUTOCOMPLETE_LOCATION}&radius=${GOONG_AUTOCOMPLETE_RADIUS}`;
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
         const data = await res.json();
         const predictions = Array.isArray(data?.predictions) ? data.predictions : [];
-        setSuggestions(
-          predictions.slice(0, 6).map(
-            (p: {
-              description?: string;
-              structured_formatting?: { main_text?: string; secondary_text?: string };
-            }): Suggestion => {
-              const description = p.description || '';
-              const parts = description.split(',');
-              return {
-                description,
-                mainText: p.structured_formatting?.main_text || parts[0]?.trim() || description,
-                secondaryText:
-                  p.structured_formatting?.secondary_text || parts.slice(1).join(',').trim() || 'Địa chỉ theo Goong Maps',
-                placeId: (p as { place_id?: string }).place_id || '',
-              };
-            }
-          )
+        const formatted: Suggestion[] = predictions.slice(0, 6).map(
+          (p: {
+            description?: string;
+            structured_formatting?: { main_text?: string; secondary_text?: string };
+          }): Suggestion => {
+            const description = p.description || '';
+            const parts = description.split(',');
+            return {
+              description,
+              mainText: p.structured_formatting?.main_text || parts[0]?.trim() || description,
+              secondaryText:
+                p.structured_formatting?.secondary_text || parts.slice(1).join(',').trim() || 'Địa chỉ theo Goong Maps',
+              placeId: (p as { place_id?: string }).place_id || '',
+            };
+          }
         );
-      } catch {
-        setSuggestions([]);
+
+        if (formatted.length > 0) {
+          setCachedSuggestions(trimmed, formatted);
+          setSuggestions(formatted);
+        } else {
+          setSuggestions(getLocalFallbackSuggestions(trimmed));
+        }
+      } catch (err) {
+        if ((err as Error)?.name !== 'AbortError') {
+          // Tự động chuyển sang danh sách địa danh mẫu nếu Goong quá tải/hết quota
+          setSuggestions(getLocalFallbackSuggestions(trimmed));
+        }
       } finally {
         setLoading(false);
       }
-    }, 350);
+    }, 750);
   };
 
   const handleChange = (v: string) => {
@@ -118,23 +211,7 @@ export default function PlaceInput({
     if (apiKey.trim()) {
       fetchGoong(v);
     } else {
-      const text = v.trim().toLowerCase();
-      if (text) {
-        import('./samplePlaces').then(({ SAMPLE_PLACES }) => {
-          setLocalSuggestions(
-            SAMPLE_PLACES.filter((place) => place.toLowerCase().includes(text))
-              .slice(0, 6)
-              .map((place) => ({
-                description: place,
-                mainText: place,
-                secondaryText: 'Địa danh mẫu khu vực Vĩnh Phúc – Hà Nội',
-                placeId: '',
-              }))
-          );
-        });
-      } else {
-        setLocalSuggestions([]);
-      }
+      setLocalSuggestions(getLocalFallbackSuggestions(v));
     }
   };
 
@@ -146,9 +223,6 @@ export default function PlaceInput({
     setLocalSuggestions([]);
   };
 
-  // Selection fires on click only, and only if the finger did not scroll:
-  // a touch that moves more than 10px between start and end is a scroll gesture,
-  // not a pick.
   const handleSuggestionTouchStart = (e: React.TouchEvent) => {
     const t = e.touches[0];
     touchStartRef.current = { x: t.clientX, y: t.clientY };
@@ -160,7 +234,7 @@ export default function PlaceInput({
     if (start) {
       const t = e.changedTouches[0];
       const dist = Math.hypot(t.clientX - start.x, t.clientY - start.y);
-      if (dist >= 10) return; // scrolled — ignore
+      if (dist >= 10) return;
     }
     e.preventDefault();
     pick(suggestion);
