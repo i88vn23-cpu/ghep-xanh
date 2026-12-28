@@ -1,8 +1,9 @@
-import { Route, Clock, Plane, Users, Car, Phone, Send, Loader2, CheckCircle2, StickyNote } from 'lucide-react';
+import { Route, Clock, Plane, Users, Car, Package, Phone, Send, Loader2, CheckCircle2, StickyNote } from 'lucide-react';
 import { useState } from 'react';
 import { formatDuration, type Quote, type Need } from '../lib/quote';
 
 interface BottomBarProps {
+  need?: Need;
   phone: string;
   onPhoneChange: (v: string) => void;
   rideNote: string;
@@ -16,6 +17,7 @@ interface BottomBarProps {
 }
 
 export default function BottomBar({
+  need = 'full',
   phone,
   onPhoneChange,
   rideNote,
@@ -28,10 +30,15 @@ export default function BottomBar({
   routeReady,
 }: BottomBarProps) {
   const [notice, setNotice] = useState('');
+  const isGoods = need === 'goods';
 
   const requireRoute = () => {
     if (routeReady) return true;
-    setNotice('Vui lòng chọn Điểm đón và Điểm đến trước khi đặt xe');
+    setNotice(
+      isGoods
+        ? 'Vui lòng chọn Điểm lấy hàng và Điểm giao hàng trước khi đặt đơn'
+        : 'Vui lòng chọn Điểm đón và Điểm đến trước khi đặt xe'
+    );
     document
       .querySelector('[data-route-card]')
       ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -42,13 +49,19 @@ export default function BottomBar({
     <div className="px-3 mt-4">
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-md p-3 space-y-2.5">
         <div>
-          <p className="text-[10px] font-bold text-slate-700 uppercase tracking-wide mb-1">Ghi chú yêu cầu</p>
+          <p className="text-[10px] font-bold text-slate-700 uppercase tracking-wide mb-1">
+            {isGoods ? 'Ghi chú hàng hóa' : 'Ghi chú yêu cầu'}
+          </p>
           <div className="flex items-start gap-2 bg-white rounded-xl px-3 py-2 border border-slate-300 focus-within:border-[#00A859] focus-within:ring-2 focus-within:ring-[#00A859]/20 transition-colors">
             <StickyNote className="w-4 h-4 text-slate-500 shrink-0 mt-2" />
             <textarea
               value={rideNote}
               onChange={(e) => onNoteChange(e.target.value)}
-              placeholder="Ghi chú thêm cho tài xế (VD: Có trẻ nhỏ, nhiều hành lý, đón ngõ nhỏ...)"
+              placeholder={
+                isGoods
+                  ? 'Ghi chú hàng hóa (VD: bọc vải 8kg, giấy tờ, tiền thu hộ COD, đón ngõ nhỏ...)'
+                  : 'Ghi chú thêm cho tài xế (VD: Có trẻ nhỏ, nhiều hành lý, đón ngõ nhỏ...)'
+              }
               rows={2}
               className="w-full bg-transparent outline-none text-[13px] font-medium text-slate-800 placeholder:text-slate-600 placeholder:font-medium resize-none"
             />
@@ -84,10 +97,18 @@ export default function BottomBar({
               <Loader2 className="w-5 h-5 animate-spin" />
             ) : submitted ? (
               <CheckCircle2 className="w-5 h-5" />
+            ) : isGoods ? (
+              <Package className="w-5 h-5" />
             ) : (
               <Car className="w-5 h-5" />
             )}
-            {submitting ? 'Đang gửi...' : submitted ? 'Đã gửi!' : 'Đặt Xe Ngay'}
+            {submitting
+              ? 'Đang gửi...'
+              : submitted
+                ? 'Đã gửi!'
+                : isGoods
+                  ? 'Đặt Gửi Hàng Ngay'
+                  : 'Đặt Xe Ngay'}
           </button>
           <button
             onClick={() => {
@@ -104,7 +125,9 @@ export default function BottomBar({
         {!ready && (
           <p className="text-[11px] font-medium text-slate-600 text-center">
             <Route className="w-3 h-3 inline mr-1 -mt-0.5" />
-            Nhập đủ Điểm đón, Điểm đến và Số điện thoại (10 số) để đặt xe
+            {isGoods
+              ? 'Nhập đủ Điểm lấy hàng, Điểm giao hàng và Số điện thoại (10 số) để đặt đơn'
+              : 'Nhập đủ Điểm đón, Điểm đến và Số điện thoại (10 số) để đặt xe'}
           </p>
         )}
       </div>
