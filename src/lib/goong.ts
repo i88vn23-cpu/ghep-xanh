@@ -7,7 +7,7 @@ export interface GoongPoint {
 }
 
 const COORD_CACHE_KEY = 'gx_goong_coords_v2';
-const ROUTE_CACHE_KEY = 'gx_osm_routes_v2';
+const ROUTE_CACHE_KEY = 'gx_osm_routes_v3';
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 const coordMemCache = new Map<string, GoongPoint>();
@@ -261,8 +261,10 @@ export async function fetchRoute(
     const route = data?.routes?.[0];
     if (!route) return estimateFallbackRoute(origin, destination, waypoints);
 
-    const distanceKm = Math.round(((route.distance ?? 0) / 1000) * 10) / 10;
-    const durationMin = Math.max(10, Math.round((route.duration ?? 0) / 60));
+       const distanceKm = Math.round(((route.distance ?? 0) / 1000) * 10) / 10;
+    const rawMinutes = (route.duration ?? 0) / 60;
+    const durationMin = Math.max(15, Math.round((rawMinutes * 1.35 + 5) / 5) * 5);
+
     const info: RouteInfo = {
       distanceKm,
       durationMin,
