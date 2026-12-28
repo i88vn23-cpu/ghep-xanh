@@ -19,12 +19,42 @@ interface PlaceInputProps {
   icon: 'pickup' | 'dropoff';
 }
 
-const CACHE_STORAGE_KEY = 'gx_arcgis_autocomplete_v2';
+const CACHE_STORAGE_KEY = 'gx_arcgis_suggest_v3';
 const COORD_CACHE_KEY = 'gx_goong_coords_v2';
 const memoryCache = new Map<string, Suggestion[]>();
 
+const EXTRA_POPULAR_PLACES: { name: string; addr: string; lat?: number; lng?: number }[] = [
+  { name: 'Trường Đại học Đại Nam', addr: 'Số 1 Phố Xốm, Phú Lãm, Hà Đông, Hà Nội', lat: 20.9469, lng: 105.7565 },
+  { name: 'Đại học Quốc gia Hà Nội', addr: '144 Xuân Thủy, Cầu Giấy, Hà Nội', lat: 21.0369, lng: 105.7824 },
+  { name: 'Đại học Bách khoa Hà Nội', addr: 'Số 1 Đại Cồ Việt, Hai Bà Trưng, Hà Nội', lat: 21.0046, lng: 105.8431 },
+  { name: 'Đại học Thương mại', addr: '79 Hồ Tùng Mậu, Mai Dịch, Cầu Giấy, Hà Nội', lat: 21.0366, lng: 105.7748 },
+  { name: 'Đại học Công nghiệp Hà Nội', addr: '298 Cầu Diễn, Bắc Từ Liêm, Hà Nội', lat: 21.0537, lng: 105.7351 },
+  { name: 'Học viện Tài chính', addr: '58 Lê Văn Hiến, Đức Thắng, Bắc Từ Liêm, Hà Nội', lat: 21.0772, lng: 105.7742 },
+  { name: 'Bệnh viện Bạch Mai', addr: '78 Giải Phóng, Phương Mai, Đống Đa, Hà Nội', lat: 21.0022, lng: 105.8412 },
+  { name: 'Bệnh viện Việt Đức', addr: '40 Tràng Thi, Hàng Bông, Hoàn Kiếm, Hà Nội', lat: 21.0288, lng: 105.8468 },
+  { name: 'Bệnh viện K Tân Triều', addr: '30 Cầu Bươu, Tân Triều, Thanh Trì, Hà Nội', lat: 20.9661, lng: 105.7944 },
+  { name: 'Bệnh viện Nhi Trung ương', addr: '18/879 La Thành, Láng Thượng, Đống Đa, Hà Nội', lat: 21.0245, lng: 105.8087 },
+  { name: 'Bến xe Mỹ Đình', addr: '20 Phạm Hùng, Mỹ Đình, Nam Từ Liêm, Hà Nội', lat: 21.0285, lng: 105.7782 },
+  { name: 'Bến xe Giáp Bát', addr: 'Giải Phóng, Giáp Bát, Hoàng Mai, Hà Nội', lat: 20.9803, lng: 105.8414 },
+  { name: 'Bến xe Nước Ngầm', addr: 'Số 1 Ngọc Hồi, Hoàng Liệt, Hoàng Mai, Hà Nội', lat: 20.9658, lng: 105.8398 },
+  { name: 'Bến xe Yên Nghĩa', addr: 'Quốc lộ 6, Phú Lâm, Hà Đông, Hà Nội', lat: 20.9501, lng: 105.7478 },
+  { name: 'Khu đô thị Ecopark', addr: 'Xuân Quan, Văn Giang, Hưng Yên', lat: 20.9565, lng: 105.9328 },
+  { name: 'Vinhomes Ocean Park', addr: 'Đa Tốn, Gia Lâm, Hà Nội', lat: 20.9942, lng: 105.9445 },
+  { name: 'Vinhomes Smart City', addr: 'Tây Mỗ, Nam Từ Liêm, Hà Nội', lat: 21.0056, lng: 105.7418 },
+  { name: 'Aeon Mall Long Biên', addr: '27 Cổ Linh, Long Biên, Hà Nội', lat: 21.0268, lng: 105.8995 },
+  { name: 'Aeon Mall Hà Đông', addr: 'Dương Nội, Hà Đông, Hà Nội', lat: 20.9901, lng: 105.7519 },
+  { name: 'KCN Thăng Long 3', addr: 'Thiện Kế, Bình Xuyên, Vĩnh Phúc', lat: 21.3095, lng: 105.6621 },
+  { name: 'KCN Bá Thiện 2', addr: 'Thiện Kế, Bình Xuyên, Vĩnh Phúc', lat: 21.3215, lng: 105.6685 },
+  { name: 'KCN Khai Quang', addr: 'Khai Quang, Vĩnh Yên, Vĩnh Phúc', lat: 21.3145, lng: 105.6185 },
+  { name: 'KCN Bình Xuyên', addr: 'Đạo Đức, Bình Xuyên, Vĩnh Phúc', lat: 21.2855, lng: 105.6612 },
+];
+
+function normalizeQuery(text: string): string {
+  return text.replace(/[,;]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 function getCachedSuggestions(query: string): Suggestion[] | null {
-  const key = query.trim().toLowerCase();
+  const key = query.toLowerCase();
   if (memoryCache.has(key)) return memoryCache.get(key)!;
   try {
     const raw = localStorage.getItem(CACHE_STORAGE_KEY);
@@ -43,13 +73,13 @@ function getCachedSuggestions(query: string): Suggestion[] | null {
 
 function setCachedSuggestions(query: string, items: Suggestion[]) {
   if (!items.length) return;
-  const key = query.trim().toLowerCase();
+  const key = query.toLowerCase();
   memoryCache.set(key, items);
   try {
     const raw = localStorage.getItem(CACHE_STORAGE_KEY);
     const parsed = raw ? (JSON.parse(raw) as Record<string, { ts: number; items: Suggestion[] }>) : {};
     const keys = Object.keys(parsed);
-    if (keys.length > 150) {
+    if (keys.length > 200) {
       delete parsed[keys[0]];
     }
     parsed[key] = { ts: Date.now(), items };
@@ -74,16 +104,41 @@ function savePickedCoord(description: string, lat: number, lng: number) {
 }
 
 function getLocalFallbackSuggestions(text: string): Suggestion[] {
-  const q = text.trim().toLowerCase();
+  const q = normalizeQuery(text).toLowerCase();
   if (!q) return [];
-  return SAMPLE_PLACES.filter((place) => place.toLowerCase().includes(q))
-    .slice(0, 6)
-    .map((place) => ({
-      description: place,
-      mainText: place,
-      secondaryText: 'Địa danh phổ biến tuyến Vĩnh Phúc – Hà Nội',
-      placeId: '',
-    }));
+  const words = q.split(' ').filter(Boolean);
+
+  const results: Suggestion[] = [];
+  const seen = new Set<string>();
+
+  for (const item of EXTRA_POPULAR_PLACES) {
+    const hay = `${item.name} ${item.addr}`.toLowerCase();
+    if (words.every((w) => hay.includes(w))) {
+      const desc = `${item.name}, ${item.addr}`;
+      seen.add(desc.toLowerCase());
+      results.push({
+        description: desc,
+        mainText: item.name,
+        secondaryText: item.addr,
+        placeId: item.lat && item.lng ? `osm:${item.lat},${item.lng}` : '',
+      });
+    }
+  }
+
+  for (const place of SAMPLE_PLACES) {
+    const hay = place.toLowerCase();
+    if (words.every((w) => hay.includes(w)) && !seen.has(hay)) {
+      seen.add(hay);
+      results.push({
+        description: place,
+        mainText: place,
+        secondaryText: 'Địa danh phổ biến tuyến Vĩnh Phúc – Hà Nội',
+        placeId: '',
+      });
+    }
+  }
+
+  return results.slice(0, 6);
 }
 
 export default function PlaceInput({
@@ -142,33 +197,32 @@ export default function PlaceInput({
   }, [open, suggestions.length]);
 
   const fetchPlaces = (text: string) => {
-    const trimmed = text.trim();
+    const cleaned = normalizeQuery(text);
     if (timerRef.current) clearTimeout(timerRef.current);
     if (abortRef.current) abortRef.current.abort();
 
-    if (!trimmed) {
+    if (!cleaned) {
       setSuggestions([]);
       setLoading(false);
       return;
     }
 
-    const localMatches = getLocalFallbackSuggestions(trimmed);
+    const localMatches = getLocalFallbackSuggestions(cleaned);
+    if (localMatches.length > 0) {
+      setSuggestions(localMatches);
+    }
 
-    const cached = getCachedSuggestions(trimmed);
+    const cached = getCachedSuggestions(cleaned);
     if (cached) {
       setSuggestions(cached);
       setLoading(false);
       return;
     }
 
-    if (trimmed.length < 2) {
+    if (cleaned.length < 2) {
       setSuggestions(localMatches);
       setLoading(false);
       return;
-    }
-
-    if (localMatches.length > 0) {
-      setSuggestions(localMatches);
     }
 
     setLoading(true);
@@ -180,51 +234,42 @@ export default function PlaceInput({
 
       try {
         const host = ['https://geocode', 'arcgis.com'].join('.');
-        const path = ['', 'arcgis', 'rest', 'services', 'World', 'GeocodeServer', 'findAddressCandidates'].join('/');
+        const suggestPath = ['', 'arcgis', 'rest', 'services', 'World', 'GeocodeServer', 'suggest'].join('/');
         const params = new URLSearchParams({
-          SingleLine: trimmed,
+          text: cleaned,
           countryCode: 'VNM',
           location: '105.6669,21.2985',
-          maxLocations: '7',
-          outFields: 'PlaceName,Place_addr',
+          maxSuggestions: '7',
           f: 'pjson',
         });
-        const res = await fetch(`${host}${path}?${params.toString()}`, {
+        const res = await fetch(`${host}${suggestPath}?${params.toString()}`, {
           signal: controller.signal,
         });
         if (res.ok) {
           const data = await res.json();
-          const candidates = Array.isArray(data?.candidates) ? data.candidates : [];
-          for (const c of candidates) {
-            const rawAddr: string = c.attributes?.Place_addr || c.address || '';
-            const placeName: string = c.attributes?.PlaceName || '';
-            if (!rawAddr && !placeName) continue;
+          const list = Array.isArray(data?.suggestions) ? data.suggestions : [];
+          for (const s of list) {
+            const rawText: string = s.text || '';
+            const magicKey: string = s.magicKey || '';
+            if (!rawText) continue;
 
-            const parts = rawAddr
+            const parts = rawText
               .split(',')
-              .map((s: string) => s.trim())
-              .filter((s: string) => Boolean(s) && s !== 'VNM' && s !== 'Việt Nam' && s !== 'Vietnam');
+              .map((p: string) => p.trim())
+              .filter((p: string) => Boolean(p) && p !== 'VNM' && p !== 'Việt Nam' && p !== 'Vietnam');
 
-            const mainText = placeName || parts[0] || rawAddr;
-            const subParts = parts.filter((p: string) => p !== mainText);
-            const secondaryText = subParts.join(', ') || 'Việt Nam';
-            const description = subParts.length > 0 ? `${mainText}, ${secondaryText}` : mainText;
+            const mainText = parts[0] || rawText;
+            const secondaryText = parts.slice(1).join(', ') || 'Việt Nam';
+            const description = parts.join(', ');
             const normKey = description.toLowerCase();
             if (seen.has(normKey)) continue;
             seen.add(normKey);
-
-            const lat = Number(c.location?.y);
-            const lng = Number(c.location?.x);
-            const placeId =
-              Number.isFinite(lat) && Number.isFinite(lng)
-                ? `osm:${lat.toFixed(6)},${lng.toFixed(6)}`
-                : '';
 
             remoteItems.push({
               description,
               mainText,
               secondaryText,
-              placeId,
+              placeId: magicKey ? `magic:${magicKey}` : '',
             });
           }
         }
@@ -235,14 +280,14 @@ export default function PlaceInput({
       if (!controller.signal.aborted) {
         const merged = [...localMatches, ...remoteItems].slice(0, 7);
         if (merged.length > 0) {
-          setCachedSuggestions(trimmed, merged);
+          setCachedSuggestions(cleaned, merged);
           setSuggestions(merged);
         } else {
           setSuggestions(localMatches);
         }
         setLoading(false);
       }
-    }, 350);
+    }, 220);
   };
 
   const handleChange = (v: string) => {
@@ -251,7 +296,7 @@ export default function PlaceInput({
     fetchPlaces(v);
   };
 
-  const pick = (suggestion: Suggestion) => {
+  const pick = async (suggestion: Suggestion) => {
     if (!suggestion.description) return;
     if (suggestion.placeId.startsWith('osm:')) {
       const [latStr, lngStr] = suggestion.placeId.replace('osm:', '').split(',');
@@ -260,10 +305,41 @@ export default function PlaceInput({
       if (Number.isFinite(lat) && Number.isFinite(lng)) {
         savePickedCoord(suggestion.description, lat, lng);
       }
+      onChange(suggestion.description, suggestion.placeId);
+      setOpen(false);
+      setSuggestions([]);
+      return;
     }
-    onChange(suggestion.description, suggestion.placeId || undefined);
+
+    onChange(suggestion.description, undefined);
     setOpen(false);
     setSuggestions([]);
+
+    if (suggestion.placeId.startsWith('magic:')) {
+      const magicKey = suggestion.placeId.replace('magic:', '');
+      try {
+        const host = ['https://geocode', 'arcgis.com'].join('.');
+        const findPath = ['', 'arcgis', 'rest', 'services', 'World', 'GeocodeServer', 'findAddressCandidates'].join('/');
+        const params = new URLSearchParams({
+          SingleLine: suggestion.description,
+          magicKey,
+          countryCode: 'VNM',
+          maxLocations: '1',
+          f: 'pjson',
+        });
+        const res = await fetch(`${host}${findPath}?${params.toString()}`);
+        if (res.ok) {
+          const data = await res.json();
+          const loc = data?.candidates?.[0]?.location;
+          if (loc && typeof loc.y === 'number' && typeof loc.x === 'number') {
+            savePickedCoord(suggestion.description, loc.y, loc.x);
+            onChange(suggestion.description, `osm:${loc.y.toFixed(6)},${loc.x.toFixed(6)}`);
+          }
+        }
+      } catch {
+        // fallback to goong.ts geocoding
+      }
+    }
   };
 
   const handleSuggestionTouchStart = (e: React.TouchEvent) => {
@@ -280,7 +356,7 @@ export default function PlaceInput({
       if (dist >= 10) return;
     }
     e.preventDefault();
-    pick(suggestion);
+    void pick(suggestion);
   };
 
   const handleListTouchMove = () => {
@@ -363,7 +439,7 @@ export default function PlaceInput({
             {suggestions.map((suggestion) => (
               <button
                 key={suggestion.description}
-                onClick={() => pick(suggestion)}
+                onClick={() => void pick(suggestion)}
                 onTouchStart={handleSuggestionTouchStart}
                 onTouchEnd={handleSuggestionTouchEnd(suggestion)}
                 className="w-full flex items-start gap-2.5 px-3.5 py-3 text-left border-b border-slate-100 last:border-b-0 hover:bg-sky-50 active:bg-sky-100"
