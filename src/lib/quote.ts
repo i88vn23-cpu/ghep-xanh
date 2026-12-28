@@ -106,30 +106,20 @@ function calculatePrivateOneWayPrice(distanceKm: number, carType: CarType): numb
   const extraPerKm =
     safeCarType === 'Xe 7 chỗ' ? 1000 : safeCarType === 'Xe 9 chỗ' ? 3000 : 0;
 
-  let total = 0;
-  if (km > 0) {
-    const tier1 = Math.min(km, 20);
-    total += tier1 * (12000 + extraPerKm);
-  }
-  if (km > 20) {
-    const tier2 = Math.min(km - 20, 10);
-    total += tier2 * (11000 + extraPerKm);
-  }
-  if (km > 30) {
-    const tier3 = Math.min(km - 30, 10);
-    total += tier3 * (10000 + extraPerKm);
-  }
-  if (km > 40) {
-    const tier4 = Math.min(km - 40, 10);
-    total += tier4 * (9000 + extraPerKm);
-  }
-  if (km > 50) {
-    const tier5 = km - 50;
-    total += tier5 * (8000 + extraPerKm);
+  let baseRate = 9000;
+  if (km < 25) {
+    baseRate = 11000;
+  } else if (km < 40) {
+    baseRate = 10000;
+  } else if (km < 50) {
+    baseRate = 9500;
+  } else {
+    baseRate = 9000;
   }
 
-  return roundToTenThousand(total);
+  return roundToTenThousand(km * (baseRate + extraPerKm));
 }
+
 
 
 export function calcQuote({
