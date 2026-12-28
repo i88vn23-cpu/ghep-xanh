@@ -7,7 +7,7 @@ export interface GoongPoint {
 }
 
 const COORD_CACHE_KEY = 'gx_goong_coords_v2';
-const ROUTE_CACHE_KEY = 'gx_osm_routes_v3';
+const ROUTE_CACHE_KEY = 'gx_osm_routes_v4';
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 const coordMemCache = new Map<string, GoongPoint>();
