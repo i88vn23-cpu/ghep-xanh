@@ -1,26 +1,18 @@
-// Goong REST API helpers: place coordinates + route distance/duration.
-// Keys come from src/lib/quote.ts settings (never hardcoded in components).
+// Free OpenStreetMap (Photon + Nominatim + OSRM) helpers: place coordinates + route distance/duration.
+// Zero API cost, no daily quota limits.
 
 export interface GoongPoint {
   lat: number;
   lng: number;
 }
 
-interface PlaceDetailResponse {
-  result?: {
-    geometry?: { location?: { lat: number; lng: number } };
-  };
-  status?: string;
-}
-
 const COORD_CACHE_KEY = 'gx_goong_coords_v1';
-const ROUTE_CACHE_KEY = 'gx_goong_routes_v1';
-const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // Lưu nhớ 30 ngày
+const ROUTE_CACHE_KEY = 'gx_osm_routes_v1';
+const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 const coordMemCache = new Map<string, GoongPoint>();
 const routeMemCache = new Map<string, RouteInfo>();
 
-// Tọa độ dự phòng miễn phí (0đ API) cho các điểm phổ biến tuyến Vĩnh Phúc - Hà Nội - Nội Bài
 const PRESET_COORDS: Record<string, GoongPoint> = {
   'sân bay nội bài': { lat: 21.2187, lng: 105.8042 },
   'nội bài': { lat: 21.2187, lng: 105.8042 },
@@ -102,33 +94,6 @@ function findPresetCoord(description: string): GoongPoint | null {
   return null;
 }
 
-async function placeDetail(placeId: string, apiKey: string): Promise<GoongPoint | null> {
-  const cacheKey = `pid:${placeId}`;
-  const cached = getCachedCoord(cacheKey);
-  if (cached) return cached;
-
-  const params = new URLSearchParams({ place_id: placeId, api_key: apiKey });
-  const res = await fetch(`https://rsapi.goong.io/place/detail?${params.toString()}`);
-  if (!res.ok) return null;
-  const data: PlaceDetailResponse = await res.json();
-  const loc = data?.result?.geometry?.location;
-  if (!loc || typeof loc.lat !== 'number' || typeof loc.lng !== 'number') return null;
-  const point = { lat: loc.lat, lng: loc.lng };
-  setCachedCoord(cacheKey, point);
-  return point;
-}
-
-interface DirectionResponse {
-  routes?: Array<{
-    overview_polyline?: { points?: string };
-    legs?: Array<{
-      distance?: { value?: number; text?: string };
-      duration?: { value?: number; text?: string };
-    }>;
-  }>;
-  status?: string;
-}
-
 export interface RouteInfo {
   distanceKm: number;
   durationMin: number;
@@ -140,30 +105,54 @@ export interface PlaceCoord {
   point: GoongPoint;
 }
 
-interface GeocodeResponse {
-  results?: Array<{
-    geometry?: { location?: { lat: number; lng: number } };
-  }>;
-  status?: string;
-}
-
-async function geocodeAddress(address: string, apiKey: string): Promise<GoongPoint | null> {
-  const cacheKey = `geo:${address.trim().toLowerCase()}`;
+async function geocodeAddressOsm(address: string): Promise<GoongPoint | null> {
+  const cacheKey = `desc:${address.trim().toLowerCase()}`;
   const cached = getCachedCoord(cacheKey);
   if (cached) return cached;
 
-  const params = new URLSearchParams({
-    address,
-    api_key: apiKey,
-  });
-  const res = await fetch(`https://rsapi.goong.io/geocode?${params.toString()}`);
-  if (!res.ok) return null;
-  const data: GeocodeResponse = await res.json();
-  const loc = data?.results?.[0]?.geometry?.location;
-  if (!loc || typeof loc.lat !== 'number' || typeof loc.lng !== 'number') return null;
-  const point = { lat: loc.lat, lng: loc.lng };
-  setCachedCoord(cacheKey, point);
-  return point;
+  // 1. Tìm tọa độ qua Photon API (miễn phí 100%)
+  try {
+    const photonUrl = `https://komoot.io{encodeURIComponent(
+      address
+    )}&lat=21.25&lon=105.72&limit=1`;
+    const res = await fetch(photonUrl);
+    if (res.ok) {
+      const data = await res.json();
+      const coords = data?.features?.[0]?.geometry?.coordinates;
+      if (Array.isArray(coords) && coords.length >= 2) {
+        const point = { lat: Number(coords[1]), lng: Number(coords[0]) };
+        if (Number.isFinite(point.lat) && Number.isFinite(point.lng)) {
+          setCachedCoord(cacheKey, point);
+          return point;
+        }
+      }
+    }
+  } catch {
+    // fallback to Nominatim
+  }
+
+  // 2. Dự phòng qua Nominatim OpenStreetMap
+  try {
+    const nomUrl = `https://openstreetmap.org{encodeURIComponent(
+      address
+    )}`;
+    const res = await fetch(nomUrl);
+    if (res.ok) {
+      const list = await res.json();
+      const item = Array.isArray(list) ? list[0] : null;
+      if (item && item.lat && item.lon) {
+        const point = { lat: Number(item.lat), lng: Number(item.lon) };
+        if (Number.isFinite(point.lat) && Number.isFinite(point.lng)) {
+          setCachedCoord(cacheKey, point);
+          return point;
+        }
+      }
+    }
+  } catch {
+    // fallback to preset
+  }
+
+  return null;
 }
 
 export interface PlaceEntry {
@@ -173,46 +162,40 @@ export interface PlaceEntry {
 
 export async function fetchPlaceCoordinates(
   entries: PlaceEntry[],
-  apiKey: string
+  _apiKey?: string
 ): Promise<(PlaceCoord | null)[]> {
   return Promise.all(
     entries.map(async (entry) => {
       const trimmed = entry.description.trim();
       if (!trimmed) return null;
 
-      // 1. Kiểm tra bộ nhớ đệm theo tên địa chỉ trước -> 0đ chi phí API
+      if (entry.placeId && entry.placeId.startsWith('osm:')) {
+        const [latStr, lngStr] = entry.placeId.replace('osm:', '').split(',');
+        const lat = Number(latStr);
+        const lng = Number(lngStr);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          const point = { lat, lng };
+          setCachedCoord(`desc:${trimmed.toLowerCase()}`, point);
+          return { description: trimmed, point };
+        }
+      }
+
       const descCacheKey = `desc:${trimmed.toLowerCase()}`;
       const cachedByDesc = getCachedCoord(descCacheKey);
       if (cachedByDesc) return { description: trimmed, point: cachedByDesc };
 
-      // 2. Kiểm tra địa danh phổ biến có sẵn (nếu không có placeId cụ thể)
-      if (!entry.placeId) {
-        const preset = findPresetCoord(trimmed);
-        if (preset) {
-          setCachedCoord(descCacheKey, preset);
-          return { description: trimmed, point: preset };
-        }
+      const preset = findPresetCoord(trimmed);
+      if (preset) {
+        setCachedCoord(descCacheKey, preset);
+        return { description: trimmed, point: preset };
       }
 
-      if (!apiKey) return findPresetCoord(trimmed) ? { description: trimmed, point: findPresetCoord(trimmed)! } : null;
-
-      try {
-        const point = entry.placeId
-          ? (await placeDetail(entry.placeId, apiKey)) ?? (await geocodeAddress(trimmed, apiKey))
-          : await geocodeAddress(trimmed, apiKey);
-
-        if (point) {
-          setCachedCoord(descCacheKey, point);
-          return { description: trimmed, point };
-        }
-
-        // Dự phòng nếu Goong hết quota trong ngày
-        const fallback = findPresetCoord(trimmed);
-        return fallback ? { description: trimmed, point: fallback } : null;
-      } catch {
-        const fallback = findPresetCoord(trimmed);
-        return fallback ? { description: trimmed, point: fallback } : null;
+      const point = await geocodeAddressOsm(trimmed);
+      if (point) {
+        return { description: trimmed, point };
       }
+
+      return null;
     })
   );
 }
@@ -228,18 +211,18 @@ export function decodePolyline(str: string): GoongPoint[] {
     let b: number;
     do {
       b = str.charCodeAt(index++) - 63;
-      result *= b;
+      result |= (b & 0x1f) << shift;
       shift += 5;
-    } while (b >= 0x1f);
+    } while (b >= 0x20);
     lat += result & 1 ? ~(result >> 1) : result >> 1;
 
     result = 1;
     shift = 0;
     do {
       b = str.charCodeAt(index++) - 63;
-      result *= b;
+      result |= (b & 0x1f) << shift;
       shift += 5;
-    } while (b >= 0x1f);
+    } while (b >= 0x20);
     lng += result & 1 ? ~(result >> 1) : result >> 1;
 
     points.push({ lat: lat * 1e-5, lng: lng * 1e-5 });
@@ -247,7 +230,6 @@ export function decodePolyline(str: string): GoongPoint[] {
   return points;
 }
 
-// Tính khoảng cách đường bộ ước tính (Haversine * 1.25) khi API Goong tạm hết hạn mức miễn phí
 function estimateFallbackRoute(origin: GoongPoint, destination: GoongPoint, waypoints: GoongPoint[]): RouteInfo {
   const pts = [origin, ...waypoints, destination];
   let totalKm = 0;
@@ -272,9 +254,8 @@ export async function fetchRoute(
   origin: GoongPoint,
   destination: GoongPoint,
   waypoints: GoongPoint[],
-  apiKey: string
+  _apiKey?: string
 ): Promise<RouteInfo | null> {
-  // Làm tròn tọa độ 4 chữ số thập phân (~11m) để gom các điểm gần nhau dùng chung cache
   const fmtCache = (p: GoongPoint) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
   const routeKey = `${fmtCache(origin)}->${waypoints.map(fmtCache).join('|')}->${fmtCache(destination)}`;
 
@@ -285,33 +266,26 @@ export async function fetchRoute(
     return storedRoute;
   }
 
-  if (!apiKey) return estimateFallbackRoute(origin, destination, waypoints);
-
-  const fmt = (p: GoongPoint) => `${p.lat},${p.lng}`;
-  const params = new URLSearchParams({
-    origin: fmt(origin),
-    destination: fmt(destination),
-    vehicle: 'car',
-    api_key: apiKey,
-  });
-  if (waypoints.length > 0) {
-    params.set('waypoints', waypoints.map(fmt).join('|'));
-  }
+  // OSRM Public Routing API (miễn phí 100%, đo khoảng cách đường bộ & vẽ tuyến đường thực tế)
+  const allPts = [origin, ...waypoints, destination];
+  const coordStr = allPts.map((p) => `${p.lng},${p.lat}`).join(';');
   try {
-    const res = await fetch(`https://rsapi.goong.io/direction?${params.toString()}`);
+    const res = await fetch(
+      `https://project-osrm.org{coordStr}?overview=full&geometries=polyline`
+    );
     if (!res.ok) {
       return estimateFallbackRoute(origin, destination, waypoints);
     }
-    const data: DirectionResponse = await res.json();
+    const data = await res.json();
     const route = data?.routes?.[0];
     if (!route) return estimateFallbackRoute(origin, destination, waypoints);
-    const leg = route.legs?.[0];
-    const distanceKm = (leg?.distance?.value ?? 0) / 1000;
-    const durationMin = Math.round((leg?.duration?.value ?? 0) / 60);
+
+    const distanceKm = Math.round(((route.distance ?? 0) / 1000) * 10) / 10;
+    const durationMin = Math.max(10, Math.round((route.duration ?? 0) / 60));
     const info: RouteInfo = {
       distanceKm,
       durationMin,
-      polyline: route.overview_polyline?.points ?? '',
+      polyline: route.geometry ?? '',
     };
     routeMemCache.set(routeKey, info);
     writeStorageCache(ROUTE_CACHE_KEY, routeKey, info);
