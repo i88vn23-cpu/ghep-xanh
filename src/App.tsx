@@ -835,13 +835,6 @@ export default function App() {
                     />
                   </div>
                 </div>
-
-                <input
-                  value={goodsNote}
-                  onChange={(e) => setGoodsNote(e.target.value)}
-                  placeholder="Ghi chú hàng hóa (VD: bọc vải 8kg, giấy tờ, tiền thu hộ COD...)"
-                  className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2.5 text-[13px] text-slate-800 placeholder:text-slate-400 outline-none transition-colors focus:border-emerald-400"
-                />
               </div>
             )}
 
@@ -873,6 +866,8 @@ export default function App() {
 
         {/* booking action card (in scroll flow, below quote) */}
         <BottomBar
+         need={need}
+ 
           phone={phone}
           onPhoneChange={(v) => {
             setPhone(v);
