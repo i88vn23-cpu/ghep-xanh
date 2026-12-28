@@ -39,6 +39,8 @@ import {
 } from './lib/local';
 
 type FavoriteLabel = 'Nhà riêng' | 'Cơ quan' | 'Khác';
+type GoodsSpeed = 'same_day' | 'express';
+type GoodsVehicle = 'standard' | 'pickup_truck';
 
 const CAR_TYPES: CarType[] = ['Xe 4 chỗ', 'Xe 7 chỗ', 'Xe 9 chỗ'];
 const ZALO_PHONE = '0969868120';
@@ -47,7 +49,7 @@ const NEED_OPTIONS: { value: Need; label: string; icon: string; subLabel: string
   { value: 'full', label: 'Bao xe', icon: '🚗', subLabel: 'Đi riêng • Đón ngay' },
   { value: '1', label: '1 ghế', icon: '🪑', subLabel: 'Đợi ghép chuyến' },
   { value: '2', label: '2 ghế', icon: '👥', subLabel: 'Đợi ghép chuyến' },
-  { value: 'goods', label: 'Gửi hàng', icon: '📦', subLabel: 'Giao hỏa tốc' },
+  { value: 'goods', label: 'Gửi hàng', icon: '📦', subLabel: 'Trong ngày / Hỏa tốc' },
 ];
 
 export default function App() {
@@ -65,6 +67,10 @@ export default function App() {
   const [need, setNeed] = useState<Need>('full');
   const [carType, setCarType] = useState<CarType>('Xe 4 chỗ');
   const [roundTrip, setRoundTrip] = useState(false);
+  const [goodsSpeed, setGoodsSpeed] = useState<GoodsSpeed>('same_day');
+  const [goodsVehicle, setGoodsVehicle] = useState<GoodsVehicle>('standard');
+  const [goodsPickupTime, setGoodsPickupTime] = useState('');
+  const [goodsDeliveryTime, setGoodsDeliveryTime] = useState('');
   const [rideNote, setRideNote] = useState('');
   const [goodsNote, setGoodsNote] = useState('');
   const [phone, setPhone] = useState('');
@@ -245,12 +251,33 @@ export default function App() {
 
   const ready = Boolean(pickup.trim() && dropoff.trim() && phoneDigits.length >= 10);
 
+  const goodsPriceLabel = () => {
+    const km = distanceKm ?? 0;
+    if (goodsVehicle === 'pickup_truck') {
+      if (km <= 45) return 'Từ 350.000đ – 500.000đ';
+      if (km <= 85) return 'Từ 750.000đ – 1.100.000đ';
+      return 'Báo giá trực tiếp theo tuyến';
+    }
+    if (goodsSpeed === 'express') {
+      if (km <= 45) return 'Từ 250.000đ – 350.000đ';
+      if (km <= 85) return 'Từ 650.000đ – 850.000đ';
+      return 'Từ 850.000đ+';
+    }
+    if (km <= 45) return 'Từ 100.000đ – 150.000đ';
+    if (km <= 85) return 'Từ 250.000đ – 350.000đ';
+    return 'Từ 350.000đ+';
+  };
+
   const priceLabel = () => {
     if (!quote) return '';
     if (need === 'full') return formatVnd(quote.privatePrice);
-    if (need === 'goods') return 'Từ 100.000đ/đơn';
-    return 'Từ 150.000đ/ghế';
+    if (need === 'goods') return goodsPriceLabel();
+    if (need === '1') return '200.000đ/ghế';
+    return '300.000đ – 350.000đ/2 ghế';
   };
+
+  const goodsSpeedText = goodsSpeed === 'express' ? 'Gửi hỏa tốc (Giao ngay)' : 'Ship trong ngày (Ghép chuyến)';
+  const goodsVehicleText = goodsVehicle === 'pickup_truck' ? 'Xe bán tải / Xe tải nhỏ' : 'Xe thường (Ô tô 4–7 chỗ)';
 
   const stopSummaryLines = () => {
     let pickupNo = 0;
@@ -266,16 +293,36 @@ export default function App() {
   };
 
   const buildSummary = () => {
+    if (need === 'goods') {
+      const combinedNote = [goodsNote.trim(), rideNote.trim()].filter(Boolean).join(' | ');
+      const takeTime = `${pickupDate ? pickupDate + ' ' : ''}${goodsPickupTime || pickupTime || 'Lấy ngay'}`.trim();
+      const deliverTime = goodsDeliveryTime || (goodsSpeed === 'express' ? 'Giao hỏa tốc ngay' : 'Trong ngày');
+      return (
+        `XIN CHÀO GHÉP XANH, TÔI MUỐN ĐẶT GỬI HÀNG:\n` +
+        `• Hình thức gửi: ${goodsSpeedText}\n` +
+        `• Loại xe: ${goodsVehicleText}\n` +
+        `• Điểm lấy hàng: ${pickup.trim()}\n` +
+        (filledStops.length > 0
+          ? stopSummaryLines().map((s) => `• ${s}\n`).join('')
+          : '') +
+        `• Điểm giao hàng: ${dropoff.trim()}\n` +
+        `• Giờ lấy hàng: ${takeTime}\n` +
+        `• Giờ nhận hàng: ${deliverTime}\n` +
+        `• SĐT khách: ${phone.trim()}\n` +
+        (combinedNote ? `• Ghi chú hàng hóa: ${combinedNote}\n` : '') +
+        (distanceKm !== null ? `• Quãng đường: ~${Math.round(distanceKm)} km\n` : '') +
+        (quote ? `• Giá cước dự kiến: ${priceLabel()}\n` : '')
+      );
+    }
+
     const pkg =
       need === 'full'
         ? `Bao xe riêng (${carType})${roundTrip ? ' - Khứ hồi trong ngày' : ''}`
-        : need === 'goods'
-          ? 'Gửi hàng (Ship hỏa tốc 2h)'
-          : 'Đi ghép xe';
+        : `Đi ghép xe (${need === '2' ? '2 ghế' : '1 ghế'})`;
     return (
       `XIN CHÀO GHÉP XANH, TÔI MUỐN ĐẶT XE:\n` +
       `• Gói dịch vụ: ${pkg}\n` +
-      `• Loại xe: ${need === 'full' ? carType : 'Xe ghép 4-16 chỗ'}\n` +
+      `• Loại xe: ${need === 'full' ? carType : 'Xe ghép 4–9 chỗ'}\n` +
       `• Điểm đón: ${pickup.trim()}\n` +
       (filledStops.length > 0
         ? stopSummaryLines().map((s) => `• ${s}\n`).join('')
@@ -290,12 +337,28 @@ export default function App() {
   };
 
   const buildZaloMessage = () => {
+    if (need === 'goods') {
+      const takeTime = `${pickupDate ? pickupDate + ' ' : ''}${goodsPickupTime || pickupTime || 'Lấy ngay'}`.trim();
+      const deliverTime = goodsDeliveryTime || (goodsSpeed === 'express' ? 'Hỏa tốc ngay' : 'Trong ngày');
+      return (
+        `Gửi hàng: ${goodsSpeedText} (${goodsVehicleText})` +
+        ` | Lấy: ${pickup.trim()}` +
+        (filledStops.length > 0 ? ` (${stopSummaryLines().join(', ')})` : '') +
+        ` | Giao: ${dropoff.trim()}` +
+        ` | Giờ lấy: ${takeTime}` +
+        ` | Giờ nhận: ${deliverTime}` +
+        ` | SĐT: ${phone.trim()}` +
+        (quote ? ` | Giá dự kiến: ${priceLabel()}` : '') +
+        (rideNote.trim() || goodsNote.trim()
+          ? ` | Ghi chú: ${[goodsNote.trim(), rideNote.trim()].filter(Boolean).join(' | ')}`
+          : '')
+      );
+    }
+
     const serviceName =
       need === 'full'
         ? `Bao xe riêng ${carType}${roundTrip ? ' - Khứ hồi trong ngày' : ''}`
-        : need === 'goods'
-          ? 'Gửi hàng (Ship hỏa tốc 2h)'
-          : `Đi ghép ${need === '2' ? '2 ghế' : '1 ghế'}`;
+        : `Đi ghép ${need === '2' ? '2 ghế' : '1 ghế'}`;
     const when = formatDateTimeVi(pickupDate, pickupTime) || 'Ngay bây giờ';
     return (
       `Đặt xe: ${serviceName}` +
@@ -314,11 +377,11 @@ export default function App() {
   const book = async () => {
     setBookError('');
     if (!pickup.trim()) {
-      setBookError('Vui lòng nhập Điểm đón trước khi đặt xe.');
+      setBookError(need === 'goods' ? 'Vui lòng nhập Điểm lấy hàng trước khi đặt đơn.' : 'Vui lòng nhập Điểm đón trước khi đặt xe.');
       return;
     }
     if (!dropoff.trim()) {
-      setBookError('Vui lòng nhập Điểm đến trước khi đặt xe.');
+      setBookError(need === 'goods' ? 'Vui lòng nhập Điểm giao hàng trước khi đặt đơn.' : 'Vui lòng nhập Điểm đến trước khi đặt xe.');
       return;
     }
     if (phoneDigits.length < 10) {
@@ -334,10 +397,14 @@ export default function App() {
         need === 'full'
           ? `Bao xe riêng (${carType})${roundTrip ? ' - Khứ hồi trong ngày' : ''}`
           : need === 'goods'
-            ? 'Gửi hàng (Ship hỏa tốc 2h)'
-            : 'Đi ghép xe';
+            ? `Gửi hàng: ${goodsSpeedText} - ${goodsVehicleText}`
+            : `Đi ghép xe (${need === '2' ? '2 ghế' : '1 ghế'})`;
       const noteText =
-        [rideNote.trim(), goodsNote.trim()].filter(Boolean).join(' | ') || '(không có)';
+        [goodsNote.trim(), rideNote.trim()].filter(Boolean).join(' | ') || '(không có)';
+      const timeText =
+        need === 'goods'
+          ? `Lấy: ${pickupDate || todayLocalStr()} ${goodsPickupTime || pickupTime || 'Lấy ngay'} | Nhận: ${goodsDeliveryTime || (goodsSpeed === 'express' ? 'Hỏa tốc ngay' : 'Trong ngày')}`
+          : `${pickupDate || todayLocalStr()} lúc ${pickupTime || 'Ngay bây giờ'}`;
       const fd = new FormData();
       fd.append('email', 'donhang@ghepxanh.com');
       fd.append('_subject', `Đơn mới: ${phone.trim()} - ${serviceName}`);
@@ -346,7 +413,7 @@ export default function App() {
       fd.append('Diem_don', pickup.trim());
       fd.append('Diem_dung', filledStops.length > 0 ? stopSummaryLines().join(' | ') : '(không có)');
       fd.append('Diem_den', dropoff.trim());
-      fd.append('Thoi_gian', `${pickupDate || todayLocalStr()} lúc ${pickupTime || 'Ngay bây giờ'}`);
+      fd.append('Thoi_gian', timeText);
       fd.append('Quang_duong', `${Math.round(distanceKm)} km`);
       fd.append('Gia_cuoc', priceLabel());
       fd.append('Ghi_chu', noteText);
@@ -368,7 +435,7 @@ export default function App() {
         dropoff: dropoff.trim(),
         stops: filledStops,
         stopKinds: filledStopKinds,
-        pickupTime,
+        pickupTime: need === 'goods' ? goodsPickupTime || pickupTime : pickupTime,
         pickupDate,
         need,
         roundTrip,
@@ -516,21 +583,21 @@ export default function App() {
           >
             <div className="relative flex gap-1.5">
               <PlaceInput
-                label="Điểm đón"
+                label={need === 'goods' ? 'Điểm lấy hàng' : 'Điểm đón'}
                 icon="pickup"
                 value={pickup}
                 onChange={changePickup}
-                placeholder="Chọn điểm đón"
+                placeholder={need === 'goods' ? 'Chọn điểm lấy hàng' : 'Chọn điểm đón'}
                 dotColor="bg-sky-500"
                 apiKey={settings.apiKey}
               />
               <SwapButton onClick={handleSwap} />
               <PlaceInput
-                label="Điểm đến"
+                label={need === 'goods' ? 'Điểm giao hàng' : 'Điểm đến'}
                 icon="dropoff"
                 value={dropoff}
                 onChange={changeDropoff}
-                placeholder="Chọn điểm đến"
+                placeholder={need === 'goods' ? 'Chọn điểm giao hàng' : 'Chọn điểm đến'}
                 dotColor="text-rose-500"
                 apiKey={settings.apiKey}
               />
@@ -604,13 +671,7 @@ export default function App() {
                   {need === 'full' ? 'Giá ước tính trọn gói' : 'Giá ước tính theo tuyến'}
                 </p>
                 <p className="mt-1 text-2xl font-extrabold leading-tight text-[#00A859]">
-                  {need === 'full'
-                    ? priceLabel()
-                    : need === 'goods'
-                      ? 'Từ 100.000đ/đơn'
-                      : need === '1'
-                        ? '200.000đ/ghế'
-                        : '300.000đ – 350.000đ/2 ghế'}
+                  {priceLabel()}
                 </p>
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2 text-center">
@@ -627,7 +688,7 @@ export default function App() {
                 {need === 'full'
                   ? 'Giá ước tính đã bao gồm xăng/điện, cước thực tế tùy thuộc số lượng người đi, hành lý và điểm đón/trả cụ thể. Đặt xe ngay để điều phối báo giá chuẩn sau 5 phút.'
                   : need === 'goods'
-                    ? 'Giá ước tính tùy điểm đón trả, kích thước to nhỏ, cồng kềnh nặng nhẹ... Đặt đơn ngay để điều phối báo giá chuẩn sau 5 phút.'
+                    ? 'Giá ước tính đã tính theo khoảng cách thực tế, loại hình gửi và loại xe. Đặt đơn ngay để điều phối xác nhận giá chuẩn sau 5 phút.'
                     : need === '1'
                       ? '200k/ghế áp dụng cho khách lẻ đi 1 mình; ưu đãi còn 150k – 180k/ghế khi có 2 khách gần nhau cùng điểm đón. Đặt xe ngay để điều phối xác nhận giá chuẩn sau 5 phút.'
                       : 'Từ 150.000đ/ghế với điểm gần trục chính, điểm xa tính theo lộ trình thực tế. Mẹo: Chọn “Bao xe” đi riêng ngay lập tức chỉ nhỉnh hơn một chút!'}
@@ -649,30 +710,30 @@ export default function App() {
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 mb-1.5">
                   Loại xe (bao riêng)
                 </p>
-                       <div className="grid grid-cols-3 gap-1.5">
-          {CAR_TYPES.map((ct) => {
-            const seatNote =
-              ct === 'Xe 4 chỗ'
-                ? 'Tối đa 4 khách'
-                : ct === 'Xe 7 chỗ'
-                ? 'Tối đa 6 khách'
-                : 'Tối đa 8 khách';
-            return (
-              <button
-                key={ct}
-                onClick={() => setCarType(ct)}
-                className={`rounded-xl py-2 px-1 text-center transition-all border-2 ${
-                  carType === ct
-                    ? 'border-amber-500 bg-amber-50 text-amber-700 shadow-sm'
-                    : 'border-transparent bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                <div className="text-[12px] font-semibold leading-tight">{ct}</div>
-                <div className="text-[10px] font-normal opacity-80 mt-0.5">{seatNote}</div>
-              </button>
-            );
-          })}
-        </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {CAR_TYPES.map((ct) => {
+                    const seatNote =
+                      ct === 'Xe 4 chỗ'
+                        ? 'Tối đa 4 khách'
+                        : ct === 'Xe 7 chỗ'
+                        ? 'Tối đa 6 khách'
+                        : 'Tối đa 8 khách';
+                    return (
+                      <button
+                        key={ct}
+                        onClick={() => setCarType(ct)}
+                        className={`rounded-xl py-2 px-1 text-center transition-all border-2 ${
+                          carType === ct
+                            ? 'border-amber-500 bg-amber-50 text-amber-700 shadow-sm'
+                            : 'border-transparent bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        <div className="text-[12px] font-semibold leading-tight">{ct}</div>
+                        <div className="text-[10px] font-normal opacity-80 mt-0.5">{seatNote}</div>
+                      </button>
+                    );
+                  })}
+                </div>
 
                 <label className="mt-3 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-[12px] font-semibold text-amber-700">
                   <input
@@ -687,12 +748,105 @@ export default function App() {
             )}
 
             {need === 'goods' && (
-              <input
-                value={goodsNote}
-                onChange={(e) => setGoodsNote(e.target.value)}
-                placeholder="Ghi chú loại hàng hóa (VD: giấy tờ, đồ ăn, linh kiện...)"
-                className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2.5 text-[13px] text-slate-800 placeholder:text-slate-400 outline-none transition-colors focus:border-emerald-400"
-              />
+              <div className="rounded-2xl border border-emerald-200 bg-white p-3.5 shadow-sm space-y-3">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 mb-1.5">
+                    Hình thức gửi hàng
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setGoodsSpeed('same_day')}
+                      className={`rounded-xl py-2 px-2 text-center transition-all border-2 ${
+                        goodsSpeed === 'same_day'
+                          ? 'border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm'
+                          : 'border-transparent bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      <div className="text-[12px] font-bold leading-tight">Ship trong ngày</div>
+                      <div className="text-[10px] font-normal opacity-80 mt-0.5">Ghép chuyến • Tiết kiệm</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGoodsSpeed('express')}
+                      className={`rounded-xl py-2 px-2 text-center transition-all border-2 ${
+                        goodsSpeed === 'express'
+                          ? 'border-amber-500 bg-amber-50 text-amber-700 shadow-sm'
+                          : 'border-transparent bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      <div className="text-[12px] font-bold leading-tight">Gửi hỏa tốc</div>
+                      <div className="text-[10px] font-normal opacity-80 mt-0.5">Đi thẳng • Giao ngay</div>
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 mb-1.5">
+                    Loại xe vận chuyển
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setGoodsVehicle('standard')}
+                      className={`rounded-xl py-2 px-2 text-center transition-all border-2 ${
+                        goodsVehicle === 'standard'
+                          ? 'border-sky-500 bg-sky-50 text-sky-700 shadow-sm'
+                          : 'border-transparent bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      <div className="text-[12px] font-bold leading-tight">Xe thường</div>
+                      <div className="text-[10px] font-normal opacity-80 mt-0.5">Ô tô 4–7 chỗ • Hàng gọn</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGoodsVehicle('pickup_truck')}
+                      className={`rounded-xl py-2 px-2 text-center transition-all border-2 ${
+                        goodsVehicle === 'pickup_truck'
+                          ? 'border-sky-500 bg-sky-50 text-sky-700 shadow-sm'
+                          : 'border-transparent bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      <div className="text-[12px] font-bold leading-tight">Xe bán tải / Tải nhỏ</div>
+                      <div className="text-[10px] font-normal opacity-80 mt-0.5">Hàng to • Cồng kềnh</div>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400 mb-1">
+                      Giờ lấy hàng
+                    </label>
+                    <input
+                      type="text"
+                      value={goodsPickupTime}
+                      onChange={(e) => setGoodsPickupTime(e.target.value)}
+                      placeholder="VD: Lấy ngay / 14h00"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-[12px] text-slate-800 placeholder:text-slate-400 outline-none focus:border-emerald-400 focus:bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400 mb-1">
+                      Giờ nhận hàng
+                    </label>
+                    <input
+                      type="text"
+                      value={goodsDeliveryTime}
+                      onChange={(e) => setGoodsDeliveryTime(e.target.value)}
+                      placeholder="VD: Trong ngày / Trước 17h"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-[12px] text-slate-800 placeholder:text-slate-400 outline-none focus:border-emerald-400 focus:bg-white"
+                    />
+                  </div>
+                </div>
+
+                <input
+                  value={goodsNote}
+                  onChange={(e) => setGoodsNote(e.target.value)}
+                  placeholder="Ghi chú hàng hóa (VD: bọc vải 8kg, giấy tờ, tiền thu hộ COD...)"
+                  className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2.5 text-[13px] text-slate-800 placeholder:text-slate-400 outline-none transition-colors focus:border-emerald-400"
+                />
+              </div>
             )}
 
             {filledStops.length > 0 && (
@@ -917,14 +1071,16 @@ export default function App() {
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 p-4">
           <div className="bg-gradient-to-br from-emerald-50 to-white rounded-2xl shadow-2xl p-5 max-w-sm w-full text-center space-y-3 border border-emerald-200">
             <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
-            <h3 className="text-lg font-extrabold text-slate-800">Đặt xe thành công!</h3>
+            <h3 className="text-lg font-extrabold text-slate-800">
+              {need === 'goods' ? 'Đặt gửi hàng thành công!' : 'Đặt xe thành công!'}
+            </h3>
             <p className="text-[13px] text-emerald-700 font-medium leading-relaxed">
               Ghép Xanh sẽ gọi xác nhận sau 2 phút.
             </p>
             {tripCode && (
               <div className="space-y-1">
                 <span className="inline-block rounded-full bg-emerald-100 border border-emerald-200 px-3.5 py-1 text-[12px] font-bold text-emerald-700">
-                  Mã chuyến: #{tripCode}
+                  Mã đơn: #{tripCode}
                 </span>
                 <p className="text-[11px] text-slate-500 leading-snug">
                   Bạn có thể xem lại đơn bất cứ lúc nào tại mục Chuyến của tôi
