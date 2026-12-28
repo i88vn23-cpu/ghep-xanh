@@ -147,7 +147,17 @@ export default function App() {
         ...dropoffExtraStops.map(() => 'dropoff' as const),
         'dropoff' as const,
       ];
-      const entries = ordered.map((description) => ({ description }));
+           const orderedIds = [
+        ...pickupExtraStops.map((_, idx) => stopPlaceIds[idx] || ''),
+        pickupPlaceId,
+        ...dropoffExtraStops.map((_, idx) => stopPlaceIds[idx] || ''),
+        dropoffPlaceId,
+      ];
+      const entries = ordered.map((description, idx) => ({
+        description,
+        placeId: orderedIds[idx] || undefined,
+      }));
+
       const coords = await fetchPlaceCoordinates(entries, apiKey);
       if (cancelled) return;
       const pickupCoord = coords[0];
