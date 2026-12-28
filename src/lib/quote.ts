@@ -94,7 +94,7 @@ function roundToTenThousand(value: number): number {
 }
 
 function calculatePrivateOneWayPrice(distanceKm: number, carType: CarType): number {
-  const safeDistanceKm = Number.isFinite(distanceKm) ? Math.max(0, distanceKm) : 0;
+  const km = Number.isFinite(distanceKm) ? Math.max(0, distanceKm) : 0;
   const safeCarType: CarType = carType in {
     'Xe 4 chỗ': true,
     'Xe 7 chỗ': true,
@@ -103,26 +103,32 @@ function calculatePrivateOneWayPrice(distanceKm: number, carType: CarType): numb
     ? carType
     : 'Xe 4 chỗ';
 
-  if (safeCarType === 'Xe 9 chỗ') {
-    if (safeDistanceKm < 25) {
-      return roundToTenThousand(Math.max(320000, safeDistanceKm * 14500 - 80000));
-    }
-    return calculatePrivateOneWayPrice(safeDistanceKm, 'Xe 7 chỗ') + 100000;
+  const extraPerKm =
+    safeCarType === 'Xe 7 chỗ' ? 1000 : safeCarType === 'Xe 9 chỗ' ? 3000 : 0;
+
+  let total = 0;
+  if (km > 0) {
+    const tier1 = Math.min(km, 20);
+    total += tier1 * (12000 + extraPerKm);
+  }
+  if (km > 20) {
+    const tier2 = Math.min(km - 20, 10);
+    total += tier2 * (11000 + extraPerKm);
+  }
+  if (km > 30) {
+    const tier3 = Math.min(km - 30, 10);
+    total += tier3 * (10000 + extraPerKm);
+  }
+  if (km > 40) {
+    const tier4 = Math.min(km - 40, 10);
+    total += tier4 * (9000 + extraPerKm);
+  }
+  if (km > 50) {
+    const tier5 = km - 50;
+    total += tier5 * (8000 + extraPerKm);
   }
 
-  if (safeDistanceKm < 25) {
-    const rates: Record<'Xe 4 chỗ' | 'Xe 7 chỗ', { minimum: number; perKm: number }> = {
-      'Xe 4 chỗ': { minimum: 170000, perKm: 11000 },
-      'Xe 7 chỗ': { minimum: 220000, perKm: 12500 },
-    };
-    const rate = rates[safeCarType];
-    return roundToTenThousand(Math.max(rate.minimum, safeDistanceKm * rate.perKm - 80000));
-  }
-
-  if (safeCarType === 'Xe 4 chỗ') {
-    return safeDistanceKm <= 35 ? 270000 : roundToTenThousand(270000 + (safeDistanceKm - 30) * 9000);
-  }
-  return safeDistanceKm <= 35 ? 320000 : roundToTenThousand(320000 + (safeDistanceKm - 30) * 9500);
+  return roundToTenThousand(total);
 }
 
 
