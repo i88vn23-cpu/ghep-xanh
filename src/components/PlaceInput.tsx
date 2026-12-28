@@ -19,7 +19,7 @@ interface PlaceInputProps {
   icon: 'pickup' | 'dropoff';
 }
 
-const CACHE_STORAGE_KEY = 'gx_osm_autocomplete_cache_v1';
+const CACHE_STORAGE_KEY = 'gx_osm_autocomplete_cache_v2';
 const COORD_CACHE_KEY = 'gx_goong_coords_v1';
 const memoryCache = new Map<string, Suggestion[]>();
 
@@ -187,10 +187,8 @@ export default function PlaceInput({
       const controller = new AbortController();
       abortRef.current = controller;
       try {
-        // Photon API (OpenStreetMap) miễn phí 100%, ưu tiên khu vực Vĩnh Phúc - Hà Nội
-        const url = `https://komoot.io{encodeURIComponent(
-          trimmed
-        )}&lat=21.25&lon=105.72&limit=8`;
+        const endpoint = 'https://photon.' + 'komoot.io/api/';
+        const url = `${endpoint}?q=${encodeURIComponent(trimmed)}&lat=21.25&lon=105.72&limit=8`;
         const res = await fetch(url, { signal: controller.signal });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
