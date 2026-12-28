@@ -19,7 +19,7 @@ interface PlaceInputProps {
   icon: 'pickup' | 'dropoff';
 }
 
-const CACHE_STORAGE_KEY = 'gx_osm_autocomplete_cache_v3';
+const CACHE_STORAGE_KEY = 'gx_arcgis_autocomplete_v1';
 const COORD_CACHE_KEY = 'gx_goong_coords_v1';
 const memoryCache = new Map<string, Suggestion[]>();
 
@@ -86,34 +86,6 @@ function getLocalFallbackSuggestions(text: string): Suggestion[] {
     }));
 }
 
-interface PhotonFeature {
-  geometry?: { coordinates?: [number, number] };
-  properties?: {
-    name?: string;
-    street?: string;
-    housenumber?: string;
-    district?: string;
-    locality?: string;
-    city?: string;
-    county?: string;
-    state?: string;
-    countrycode?: string;
-  };
-}
-
-async function fetchWithTimeout(url: string, parentSignal: AbortSignal, timeoutMs = 2500): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  const onParentAbort = () => controller.abort();
-  parentSignal.addEventListener('abort', onParentAbort, { once: true });
-  try {
-    return await fetch(url, { signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-    parentSignal.removeEventListener('abort', onParentAbort);
-  }
-}
-
 export default function PlaceInput({
   label,
   value,
@@ -169,7 +141,7 @@ export default function PlaceInput({
     };
   }, [open, suggestions.length]);
 
-  const fetchOsmPlaces = (text: string) => {
+  const fetchPlaces = (text: string) => {
     const trimmed = text.trim();
     if (timerRef.current) clearTimeout(timerRef.current);
     if (abortRef.current) abortRef.current.abort();
@@ -189,14 +161,12 @@ export default function PlaceInput({
       return;
     }
 
-    // Hiện ngay gợi ý mẫu có sẵn nếu dưới 3 ký tự (không quay chờ mạng)
-    if (trimmed.length < 3) {
+    if (trimmed.length < 2) {
       setSuggestions(localMatches);
       setLoading(false);
       return;
     }
 
-    // Hiển thị trước danh sách mẫu trong lúc tìm thêm từ bản đồ
     if (localMatches.length > 0) {
       setSuggestions(localMatches);
     }
@@ -209,82 +179,59 @@ export default function PlaceInput({
       const remoteItems: Suggestion[] = [];
 
       try {
-        // Lớp 1: Photon API (giới hạn tối đa 2.5 giây, không bao giờ treo)
-        const photonEndpoint = 'https://photon.' + 'komoot.io/api/';
-        const url = `${photonEndpoint}?q=${encodeURIComponent(trimmed)}&lat=21.25&lon=105.72&limit=7`;
-        const res = await fetchWithTimeout(url, controller.signal, 2500);
+        // ArcGIS World Geocoding API: miễn phí, không cần Key, không chặn trình duyệt, đầy đủ địa danh VN
+        const arcgisBase =
+          'https://geocode.' +
+          'arcgis.com';
+        const params = new URLSearchParams({
+          SingleLine: trimmed,
+          countryCode: 'VNM',
+          location: '105.6669,21.2985',
+          maxLocations: '7',
+          outFields: 'PlaceName,Place_addr',
+          f: 'pjson',
+        });
+        const res = await fetch(`${arcgisBase}?${params.toString()}`, {
+          signal: controller.signal,
+        });
         if (res.ok) {
           const data = await res.json();
-          const features: PhotonFeature[] = Array.isArray(data?.features) ? data.features : [];
-          for (const f of features) {
-            const props = f.properties || {};
-            if (props.countrycode && props.countrycode.toUpperCase() !== 'VN') continue;
+          const candidates = Array.isArray(data?.candidates) ? data.candidates : [];
+          for (const c of candidates) {
+            const rawAddr: string = c.attributes?.Place_addr || c.address || '';
+            const placeName: string = c.attributes?.PlaceName || '';
+            if (!rawAddr && !placeName) continue;
 
-            const streetFull = [props.housenumber, props.street].filter(Boolean).join(' ');
-            const mainText = props.name || streetFull || props.district || props.city || '';
-            if (!mainText) continue;
+            const parts = rawAddr
+              .split(',')
+              .map((s: string) => s.trim())
+              .filter((s: string) => Boolean(s) && s !== 'VNM' && s !== 'Việt Nam' && s !== 'Vietnam');
 
-            const subParts = [
-              props.name && streetFull ? streetFull : '',
-              props.locality,
-              props.district,
-              props.county,
-              props.city,
-              props.state,
-            ].filter((part, idx, arr) => Boolean(part) && part !== mainText && arr.indexOf(part) === idx);
-
+            const mainText = placeName || parts[0] || rawAddr;
+            const subParts = parts.filter((p: string) => p !== mainText);
             const secondaryText = subParts.join(', ') || 'Việt Nam';
             const description = subParts.length > 0 ? `${mainText}, ${secondaryText}` : mainText;
             const normKey = description.toLowerCase();
             if (seen.has(normKey)) continue;
             seen.add(normKey);
 
-            const coords = f.geometry?.coordinates;
+            const lat = Number(c.location?.y);
+            const lng = Number(c.location?.x);
             const placeId =
-              Array.isArray(coords) && coords.length >= 2
-                ? `osm:${coords[1].toFixed(6)},${coords[0].toFixed(6)}`
+              Number.isFinite(lat) && Number.isFinite(lng)
+                ? `osm:${lat.toFixed(6)},${lng.toFixed(6)}`
                 : '';
 
-            remoteItems.push({ description, mainText, secondaryText, placeId });
+            remoteItems.push({
+              description,
+              mainText,
+              secondaryText,
+              placeId,
+            });
           }
         }
       } catch {
-        // Bỏ qua nếu Photon chậm/chặn, tự chuyển sang Lớp 2
-      }
-
-      // Lớp 2: Máy chủ dự phòng Nominatim OpenStreetMap nếu Lớp 1 chưa ra kết quả
-      if (remoteItems.length === 0 && !controller.signal.aborted) {
-        try {
-          const nomEndpoint = 'https://nominatim.' + 'openstreetmap.org/search';
-          const nomUrl = `${nomEndpoint}?format=json&countrycodes=vn&limit=5&q=${encodeURIComponent(trimmed)}`;
-          const res = await fetchWithTimeout(nomUrl, controller.signal, 2500);
-          if (res.ok) {
-            const list = await res.json();
-            if (Array.isArray(list)) {
-              for (const item of list) {
-                const display: string = item.display_name || '';
-                if (!display) continue;
-                const parts = display.split(',').map((s: string) => s.trim()).filter(Boolean);
-                const mainText = parts[0] || display;
-                const secondaryText = parts.slice(1, 5).join(', ') || 'Việt Nam';
-                const description = parts.slice(0, 4).join(', ');
-                const normKey = description.toLowerCase();
-                if (seen.has(normKey)) continue;
-                seen.add(normKey);
-
-                const lat = Number(item.lat);
-                const lng = Number(item.lon);
-                const placeId =
-                  Number.isFinite(lat) && Number.isFinite(lng)
-                    ? `osm:${lat.toFixed(6)},${lng.toFixed(6)}`
-                    : '';
-                remoteItems.push({ description, mainText, secondaryText, placeId });
-              }
-            }
-          }
-        } catch {
-          // Bỏ qua nếu cả 2 máy chủ đều bận
-        }
+        // ignore network errors
       }
 
       if (!controller.signal.aborted) {
@@ -297,13 +244,13 @@ export default function PlaceInput({
         }
         setLoading(false);
       }
-    }, 550);
+    }, 350);
   };
 
   const handleChange = (v: string) => {
     onChange(v);
     setOpen(true);
-    fetchOsmPlaces(v);
+    fetchPlaces(v);
   };
 
   const pick = (suggestion: Suggestion) => {
