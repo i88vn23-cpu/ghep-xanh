@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { MapPin, ArrowUpDown, X, Loader2 } from 'lucide-react';
-import { GOONG_AUTOCOMPLETE_LOCATION, GOONG_AUTOCOMPLETE_RADIUS } from '../lib/quote';
 import { SAMPLE_PLACES } from './samplePlaces';
 
 export interface Suggestion {
@@ -20,7 +19,8 @@ interface PlaceInputProps {
   icon: 'pickup' | 'dropoff';
 }
 
-const CACHE_STORAGE_KEY = 'gx_goong_autocomplete_cache_v1';
+const CACHE_STORAGE_KEY = 'gx_osm_autocomplete_cache_v1';
+const COORD_CACHE_KEY = 'gx_goong_coords_v1';
 const memoryCache = new Map<string, Suggestion[]>();
 
 function getCachedSuggestions(query: string): Suggestion[] | null {
@@ -31,7 +31,6 @@ function getCachedSuggestions(query: string): Suggestion[] | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Record<string, { ts: number; items: Suggestion[] }>;
     const entry = parsed[key];
-    // Lưu cache trong 7 ngày để các địa danh quen thuộc không tốn phí gọi lại
     if (entry && Date.now() - entry.ts < 7 * 24 * 60 * 60 * 1000) {
       memoryCache.set(key, entry.items);
       return entry.items;
@@ -60,6 +59,20 @@ function setCachedSuggestions(query: string, items: Suggestion[]) {
   }
 }
 
+function savePickedCoord(description: string, lat: number, lng: number) {
+  try {
+    const raw = localStorage.getItem(COORD_CACHE_KEY);
+    const parsed = raw
+      ? (JSON.parse(raw) as Record<string, { ts: number; val: { lat: number; lng: number } }>)
+      : {};
+    const key = `desc:${description.trim().toLowerCase()}`;
+    parsed[key] = { ts: Date.now(), val: { lat, lng } };
+    localStorage.setItem(COORD_CACHE_KEY, JSON.stringify(parsed));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function getLocalFallbackSuggestions(text: string): Suggestion[] {
   const q = text.trim().toLowerCase();
   if (!q) return [];
@@ -73,19 +86,32 @@ function getLocalFallbackSuggestions(text: string): Suggestion[] {
     }));
 }
 
+interface PhotonFeature {
+  geometry?: { coordinates?: [number, number] };
+  properties?: {
+    name?: string;
+    street?: string;
+    housenumber?: string;
+    district?: string;
+    locality?: string;
+    city?: string;
+    county?: string;
+    state?: string;
+    countrycode?: string;
+  };
+}
+
 export default function PlaceInput({
   label,
   value,
   onChange,
   placeholder,
   dotColor,
-  apiKey,
   icon,
 }: PlaceInputProps) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
-  const [localSuggestions, setLocalSuggestions] = useState<Suggestion[]>([]);
   const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -128,9 +154,9 @@ export default function PlaceInput({
       window.removeEventListener('resize', updateDropdownPosition);
       window.removeEventListener('scroll', updateDropdownPosition, true);
     };
-  }, [open, suggestions.length, localSuggestions.length]);
+  }, [open, suggestions.length]);
 
-  const fetchGoong = (text: string) => {
+  const fetchOsmPlaces = (text: string) => {
     const trimmed = text.trim();
     if (timerRef.current) clearTimeout(timerRef.current);
     if (abortRef.current) abortRef.current.abort();
@@ -141,7 +167,8 @@ export default function PlaceInput({
       return;
     }
 
-    // 1. Kiểm tra bộ nhớ đệm (Cache) trước -> 0đ chi phí API
+    const localMatches = getLocalFallbackSuggestions(trimmed);
+
     const cached = getCachedSuggestions(trimmed);
     if (cached) {
       setSuggestions(cached);
@@ -149,78 +176,102 @@ export default function PlaceInput({
       return;
     }
 
-    // 2. Dưới 3 ký tự chỉ gợi ý địa danh mẫu có sẵn -> tiết kiệm lượt gọi thừa
-    if (trimmed.length < 3) {
-      setSuggestions(getLocalFallbackSuggestions(trimmed));
+    if (trimmed.length < 2) {
+      setSuggestions(localMatches);
       setLoading(false);
       return;
     }
 
     setLoading(true);
-    // 3. Chờ khách ngừng gõ 750ms mới gọi API 1 lần duy nhất
     timerRef.current = setTimeout(async () => {
       const controller = new AbortController();
       abortRef.current = controller;
       try {
-        const url = `https://rsapi.goong.io/Place/AutoComplete?api_key=${encodeURIComponent(
-          apiKey
-        )}&input=${encodeURIComponent(trimmed)}&location=${GOONG_AUTOCOMPLETE_LOCATION}&radius=${GOONG_AUTOCOMPLETE_RADIUS}`;
+        // Photon API (OpenStreetMap) miễn phí 100%, ưu tiên khu vực Vĩnh Phúc - Hà Nội
+        const url = `https://komoot.io{encodeURIComponent(
+          trimmed
+        )}&lat=21.25&lon=105.72&limit=8`;
         const res = await fetch(url, { signal: controller.signal });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        const predictions = Array.isArray(data?.predictions) ? data.predictions : [];
-        const formatted: Suggestion[] = predictions.slice(0, 6).map(
-          (p: {
-            description?: string;
-            structured_formatting?: { main_text?: string; secondary_text?: string };
-          }): Suggestion => {
-            const description = p.description || '';
-            const parts = description.split(',');
-            return {
-              description,
-              mainText: p.structured_formatting?.main_text || parts[0]?.trim() || description,
-              secondaryText:
-                p.structured_formatting?.secondary_text || parts.slice(1).join(',').trim() || 'Địa chỉ theo Goong Maps',
-              placeId: (p as { place_id?: string }).place_id || '',
-            };
-          }
-        );
+        const features: PhotonFeature[] = Array.isArray(data?.features) ? data.features : [];
 
-        if (formatted.length > 0) {
-          setCachedSuggestions(trimmed, formatted);
-          setSuggestions(formatted);
+        const seen = new Set<string>(localMatches.map((m) => m.description.toLowerCase()));
+        const remoteItems: Suggestion[] = [];
+
+        for (const f of features) {
+          const props = f.properties || {};
+          if (props.countrycode && props.countrycode.toUpperCase() !== 'VN') continue;
+
+          const streetFull = [props.housenumber, props.street].filter(Boolean).join(' ');
+          const mainText = props.name || streetFull || props.district || props.city || '';
+          if (!mainText) continue;
+
+          const subParts = [
+            props.name && streetFull ? streetFull : '',
+            props.locality,
+            props.district,
+            props.county,
+            props.city,
+            props.state,
+          ].filter((part, idx, arr) => Boolean(part) && part !== mainText && arr.indexOf(part) === idx);
+
+          const secondaryText = subParts.join(', ') || 'Việt Nam';
+          const description = subParts.length > 0 ? `${mainText}, ${secondaryText}` : mainText;
+          const normKey = description.toLowerCase();
+          if (seen.has(normKey)) continue;
+          seen.add(normKey);
+
+          const coords = f.geometry?.coordinates;
+          const placeId =
+            Array.isArray(coords) && coords.length >= 2
+              ? `osm:${coords[1].toFixed(6)},${coords[0].toFixed(6)}`
+              : '';
+
+          remoteItems.push({
+            description,
+            mainText,
+            secondaryText,
+            placeId,
+          });
+        }
+
+        const merged = [...localMatches, ...remoteItems].slice(0, 7);
+        if (merged.length > 0) {
+          setCachedSuggestions(trimmed, merged);
+          setSuggestions(merged);
         } else {
-          setSuggestions(getLocalFallbackSuggestions(trimmed));
+          setSuggestions(localMatches);
         }
       } catch (err) {
         if ((err as Error)?.name !== 'AbortError') {
-          // Tự động chuyển sang danh sách địa danh mẫu nếu Goong quá tải/hết quota
-          setSuggestions(getLocalFallbackSuggestions(trimmed));
+          setSuggestions(localMatches);
         }
       } finally {
         setLoading(false);
       }
-    }, 750);
+    }, 350);
   };
 
   const handleChange = (v: string) => {
     onChange(v);
     setOpen(true);
-    if (apiKey.trim()) {
-      fetchGoong(v);
-    } else {
-      setLocalSuggestions(getLocalFallbackSuggestions(v));
-    }
+    fetchOsmPlaces(v);
   };
 
   const pick = (suggestion: Suggestion) => {
     if (!suggestion.description) return;
+    if (suggestion.placeId.startsWith('osm:')) {
+      const [latStr, lngStr] = suggestion.placeId.replace('osm:', '').split(',');
+      const lat = Number(latStr);
+      const lng = Number(lngStr);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        savePickedCoord(suggestion.description, lat, lng);
+      }
+    }
     onChange(suggestion.description, suggestion.placeId || undefined);
     setOpen(false);
     setSuggestions([]);
-    setLocalSuggestions([]);
   };
 
   const handleSuggestionTouchStart = (e: React.TouchEvent) => {
@@ -247,13 +298,11 @@ export default function PlaceInput({
   const clearInput = () => {
     onChange('', undefined);
     setSuggestions([]);
-    setLocalSuggestions([]);
     setOpen(true);
     inputRef.current?.focus();
   };
 
-  const visibleSuggestions = apiKey.trim() ? suggestions : localSuggestions;
-  const shouldShow = open && (loading || visibleSuggestions.length > 0);
+  const shouldShow = open && (loading || suggestions.length > 0);
 
   return (
     <div ref={boxRef} className="relative flex-1 min-w-0">
@@ -319,7 +368,7 @@ export default function PlaceInput({
                 <Loader2 className="w-3.5 h-3.5 animate-spin" /> Đang tìm địa chỉ...
               </div>
             )}
-            {visibleSuggestions.map((suggestion) => (
+            {suggestions.map((suggestion) => (
               <button
                 key={suggestion.description}
                 onClick={() => pick(suggestion)}
