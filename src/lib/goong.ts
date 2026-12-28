@@ -1,12 +1,12 @@
-// Free OpenStreetMap (Photon + Nominatim + OSRM) helpers: place coordinates + route distance/duration.
-// Zero API cost, no daily quota limits.
+// Free ArcGIS + OSRM helpers: place coordinates + route distance/duration.
+// Zero API cost, CORS-friendly, no daily quota limits.
 
 export interface GoongPoint {
   lat: number;
   lng: number;
 }
 
-const COORD_CACHE_KEY = 'gx_goong_coords_v1';
+const COORD_CACHE_KEY = 'gx_goong_coords_v2';
 const ROUTE_CACHE_KEY = 'gx_osm_routes_v2';
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -105,47 +105,33 @@ export interface PlaceCoord {
   point: GoongPoint;
 }
 
-async function geocodeAddressOsm(address: string): Promise<GoongPoint | null> {
+async function geocodeAddressFree(address: string): Promise<GoongPoint | null> {
   const cacheKey = `desc:${address.trim().toLowerCase()}`;
   const cached = getCachedCoord(cacheKey);
   if (cached) return cached;
 
   try {
-    const photonEndpoint = 'https://photon.' + 'komoot.io/api/';
-    const photonUrl = `${photonEndpoint}?q=${encodeURIComponent(address)}&lat=21.25&lon=105.72&limit=1`;
-    const res = await fetch(photonUrl);
+    const host = ['https://geocode', 'arcgis.com'].join('.');
+    const path = ['', 'arcgis', 'rest', 'services', 'World', 'GeocodeServer', 'findAddressCandidates'].join('/');
+    const params = new URLSearchParams({
+      SingleLine: address,
+      countryCode: 'VNM',
+      location: '105.6669,21.2985',
+      maxLocations: '1',
+      f: 'pjson',
+    });
+    const res = await fetch(`${host}${path}?${params.toString()}`);
     if (res.ok) {
       const data = await res.json();
-      const coords = data?.features?.[0]?.geometry?.coordinates;
-      if (Array.isArray(coords) && coords.length >= 2) {
-        const point = { lat: Number(coords[1]), lng: Number(coords[0]) };
-        if (Number.isFinite(point.lat) && Number.isFinite(point.lng)) {
-          setCachedCoord(cacheKey, point);
-          return point;
-        }
+      const loc = data?.candidates?.[0]?.location;
+      if (loc && typeof loc.y === 'number' && typeof loc.x === 'number') {
+        const point = { lat: loc.y, lng: loc.x };
+        setCachedCoord(cacheKey, point);
+        return point;
       }
     }
   } catch {
-    // fallback to Nominatim
-  }
-
-  try {
-    const nomEndpoint = 'https://nominatim.' + 'openstreetmap.org/search';
-    const nomUrl = `${nomEndpoint}?format=json&countrycodes=vn&limit=1&q=${encodeURIComponent(address)}`;
-    const res = await fetch(nomUrl);
-    if (res.ok) {
-      const list = await res.json();
-      const item = Array.isArray(list) ? list[0] : null;
-      if (item && item.lat && item.lon) {
-        const point = { lat: Number(item.lat), lng: Number(item.lon) };
-        if (Number.isFinite(point.lat) && Number.isFinite(point.lng)) {
-          setCachedCoord(cacheKey, point);
-          return point;
-        }
-      }
-    }
-  } catch {
-    // fallback to preset
+    // ignore network errors
   }
 
   return null;
@@ -186,7 +172,7 @@ export async function fetchPlaceCoordinates(
         return { description: trimmed, point: preset };
       }
 
-      const point = await geocodeAddressOsm(trimmed);
+      const point = await geocodeAddressFree(trimmed);
       if (point) {
         return { description: trimmed, point };
       }
@@ -265,8 +251,9 @@ export async function fetchRoute(
   const allPts = [origin, ...waypoints, destination];
   const coordStr = allPts.map((p) => `${p.lng},${p.lat}`).join(';');
   try {
-    const osrmEndpoint = 'https://router.' + 'project-osrm.org/route/v1/driving/';
-    const res = await fetch(`${osrmEndpoint}${coordStr}?overview=full&geometries=polyline`);
+    const osrmHost = ['https://router', 'project-osrm.org'].join('.');
+    const osrmPath = ['', 'route', 'v1', 'driving', ''].join('/');
+    const res = await fetch(`${osrmHost}${osrmPath}${coordStr}?overview=full&geometries=polyline`);
     if (!res.ok) {
       return estimateFallbackRoute(origin, destination, waypoints);
     }
