@@ -250,23 +250,19 @@ export default function App() {
   };
 
   const ready = Boolean(pickup.trim() && dropoff.trim() && phoneDigits.length >= 10);
-
   const goodsPriceLabel = () => {
-    const km = distanceKm ?? 0;
-    if (goodsVehicle === 'pickup_truck') {
-      if (km <= 45) return 'Từ 350.000đ – 500.000đ';
-      if (km <= 85) return 'Từ 750.000đ – 1.100.000đ';
-      return 'Báo giá trực tiếp theo tuyến';
+    if (goodsVehicle === 'standard' && goodsSpeed === 'same_day') {
+      return 'Từ 100.000đ – 300.000đ';
     }
-    if (goodsSpeed === 'express') {
-      if (km <= 45) return 'Từ 250.000đ – 350.000đ';
-      if (km <= 85) return 'Từ 650.000đ – 850.000đ';
-      return 'Từ 850.000đ+';
+    if (goodsVehicle === 'standard' && goodsSpeed === 'express') {
+      return 'Từ 200.000đ – 400.000đ';
     }
-    if (km <= 45) return 'Từ 100.000đ – 150.000đ';
-    if (km <= 85) return 'Từ 250.000đ – 350.000đ';
-    return 'Từ 350.000đ+';
+    if (goodsVehicle === 'pickup_truck' && goodsSpeed === 'same_day') {
+      return 'Từ 300.000đ – 600.000đ';
+    }
+    return 'Từ 400.000đ – 800.000đ';
   };
+
 
   const priceLabel = () => {
     if (!quote) return '';
