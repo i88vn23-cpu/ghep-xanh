@@ -19,7 +19,7 @@ interface PlaceInputProps {
   icon: 'pickup' | 'dropoff';
 }
 
-const CACHE_STORAGE_KEY = 'gx_osm_autocomplete_cache_v2';
+const CACHE_STORAGE_KEY = 'gx_osm_autocomplete_cache_v3';
 const COORD_CACHE_KEY = 'gx_goong_coords_v1';
 const memoryCache = new Map<string, Suggestion[]>();
 
@@ -49,7 +49,7 @@ function setCachedSuggestions(query: string, items: Suggestion[]) {
     const raw = localStorage.getItem(CACHE_STORAGE_KEY);
     const parsed = raw ? (JSON.parse(raw) as Record<string, { ts: number; items: Suggestion[] }>) : {};
     const keys = Object.keys(parsed);
-    if (keys.length > 100) {
+    if (keys.length > 150) {
       delete parsed[keys[0]];
     }
     parsed[key] = { ts: Date.now(), items };
@@ -99,6 +99,19 @@ interface PhotonFeature {
     state?: string;
     countrycode?: string;
   };
+}
+
+async function fetchWithTimeout(url: string, parentSignal: AbortSignal, timeoutMs = 2500): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onParentAbort = () => controller.abort();
+  parentSignal.addEventListener('abort', onParentAbort, { once: true });
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+    parentSignal.removeEventListener('abort', onParentAbort);
+  }
 }
 
 export default function PlaceInput({
@@ -176,64 +189,105 @@ export default function PlaceInput({
       return;
     }
 
-    if (trimmed.length < 2) {
+    // Hiện ngay gợi ý mẫu có sẵn nếu dưới 3 ký tự (không quay chờ mạng)
+    if (trimmed.length < 3) {
       setSuggestions(localMatches);
       setLoading(false);
       return;
+    }
+
+    // Hiển thị trước danh sách mẫu trong lúc tìm thêm từ bản đồ
+    if (localMatches.length > 0) {
+      setSuggestions(localMatches);
     }
 
     setLoading(true);
     timerRef.current = setTimeout(async () => {
       const controller = new AbortController();
       abortRef.current = controller;
+      const seen = new Set<string>(localMatches.map((m) => m.description.toLowerCase()));
+      const remoteItems: Suggestion[] = [];
+
       try {
-        const endpoint = 'https://photon.' + 'komoot.io/api/';
-        const url = `${endpoint}?q=${encodeURIComponent(trimmed)}&lat=21.25&lon=105.72&limit=8`;
-        const res = await fetch(url, { signal: controller.signal });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const features: PhotonFeature[] = Array.isArray(data?.features) ? data.features : [];
+        // Lớp 1: Photon API (giới hạn tối đa 2.5 giây, không bao giờ treo)
+        const photonEndpoint = 'https://photon.' + 'komoot.io/api/';
+        const url = `${photonEndpoint}?q=${encodeURIComponent(trimmed)}&lat=21.25&lon=105.72&limit=7`;
+        const res = await fetchWithTimeout(url, controller.signal, 2500);
+        if (res.ok) {
+          const data = await res.json();
+          const features: PhotonFeature[] = Array.isArray(data?.features) ? data.features : [];
+          for (const f of features) {
+            const props = f.properties || {};
+            if (props.countrycode && props.countrycode.toUpperCase() !== 'VN') continue;
 
-        const seen = new Set<string>(localMatches.map((m) => m.description.toLowerCase()));
-        const remoteItems: Suggestion[] = [];
+            const streetFull = [props.housenumber, props.street].filter(Boolean).join(' ');
+            const mainText = props.name || streetFull || props.district || props.city || '';
+            if (!mainText) continue;
 
-        for (const f of features) {
-          const props = f.properties || {};
-          if (props.countrycode && props.countrycode.toUpperCase() !== 'VN') continue;
+            const subParts = [
+              props.name && streetFull ? streetFull : '',
+              props.locality,
+              props.district,
+              props.county,
+              props.city,
+              props.state,
+            ].filter((part, idx, arr) => Boolean(part) && part !== mainText && arr.indexOf(part) === idx);
 
-          const streetFull = [props.housenumber, props.street].filter(Boolean).join(' ');
-          const mainText = props.name || streetFull || props.district || props.city || '';
-          if (!mainText) continue;
+            const secondaryText = subParts.join(', ') || 'Việt Nam';
+            const description = subParts.length > 0 ? `${mainText}, ${secondaryText}` : mainText;
+            const normKey = description.toLowerCase();
+            if (seen.has(normKey)) continue;
+            seen.add(normKey);
 
-          const subParts = [
-            props.name && streetFull ? streetFull : '',
-            props.locality,
-            props.district,
-            props.county,
-            props.city,
-            props.state,
-          ].filter((part, idx, arr) => Boolean(part) && part !== mainText && arr.indexOf(part) === idx);
+            const coords = f.geometry?.coordinates;
+            const placeId =
+              Array.isArray(coords) && coords.length >= 2
+                ? `osm:${coords[1].toFixed(6)},${coords[0].toFixed(6)}`
+                : '';
 
-          const secondaryText = subParts.join(', ') || 'Việt Nam';
-          const description = subParts.length > 0 ? `${mainText}, ${secondaryText}` : mainText;
-          const normKey = description.toLowerCase();
-          if (seen.has(normKey)) continue;
-          seen.add(normKey);
-
-          const coords = f.geometry?.coordinates;
-          const placeId =
-            Array.isArray(coords) && coords.length >= 2
-              ? `osm:${coords[1].toFixed(6)},${coords[0].toFixed(6)}`
-              : '';
-
-          remoteItems.push({
-            description,
-            mainText,
-            secondaryText,
-            placeId,
-          });
+            remoteItems.push({ description, mainText, secondaryText, placeId });
+          }
         }
+      } catch {
+        // Bỏ qua nếu Photon chậm/chặn, tự chuyển sang Lớp 2
+      }
 
+      // Lớp 2: Máy chủ dự phòng Nominatim OpenStreetMap nếu Lớp 1 chưa ra kết quả
+      if (remoteItems.length === 0 && !controller.signal.aborted) {
+        try {
+          const nomEndpoint = 'https://nominatim.' + 'openstreetmap.org/search';
+          const nomUrl = `${nomEndpoint}?format=json&countrycodes=vn&limit=5&q=${encodeURIComponent(trimmed)}`;
+          const res = await fetchWithTimeout(nomUrl, controller.signal, 2500);
+          if (res.ok) {
+            const list = await res.json();
+            if (Array.isArray(list)) {
+              for (const item of list) {
+                const display: string = item.display_name || '';
+                if (!display) continue;
+                const parts = display.split(',').map((s: string) => s.trim()).filter(Boolean);
+                const mainText = parts[0] || display;
+                const secondaryText = parts.slice(1, 5).join(', ') || 'Việt Nam';
+                const description = parts.slice(0, 4).join(', ');
+                const normKey = description.toLowerCase();
+                if (seen.has(normKey)) continue;
+                seen.add(normKey);
+
+                const lat = Number(item.lat);
+                const lng = Number(item.lon);
+                const placeId =
+                  Number.isFinite(lat) && Number.isFinite(lng)
+                    ? `osm:${lat.toFixed(6)},${lng.toFixed(6)}`
+                    : '';
+                remoteItems.push({ description, mainText, secondaryText, placeId });
+              }
+            }
+          }
+        } catch {
+          // Bỏ qua nếu cả 2 máy chủ đều bận
+        }
+      }
+
+      if (!controller.signal.aborted) {
         const merged = [...localMatches, ...remoteItems].slice(0, 7);
         if (merged.length > 0) {
           setCachedSuggestions(trimmed, merged);
@@ -241,14 +295,9 @@ export default function PlaceInput({
         } else {
           setSuggestions(localMatches);
         }
-      } catch (err) {
-        if ((err as Error)?.name !== 'AbortError') {
-          setSuggestions(localMatches);
-        }
-      } finally {
         setLoading(false);
       }
-    }, 350);
+    }, 550);
   };
 
   const handleChange = (v: string) => {
