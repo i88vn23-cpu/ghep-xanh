@@ -7,7 +7,7 @@ export interface GoongPoint {
 }
 
 const COORD_CACHE_KEY = 'gx_goong_coords_v1';
-const ROUTE_CACHE_KEY = 'gx_osm_routes_v1';
+const ROUTE_CACHE_KEY = 'gx_osm_routes_v2';
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 const coordMemCache = new Map<string, GoongPoint>();
@@ -110,11 +110,9 @@ async function geocodeAddressOsm(address: string): Promise<GoongPoint | null> {
   const cached = getCachedCoord(cacheKey);
   if (cached) return cached;
 
-  // 1. Tìm tọa độ qua Photon API (miễn phí 100%)
   try {
-    const photonUrl = `https://komoot.io{encodeURIComponent(
-      address
-    )}&lat=21.25&lon=105.72&limit=1`;
+    const photonEndpoint = 'https://photon.' + 'komoot.io/api/';
+    const photonUrl = `${photonEndpoint}?q=${encodeURIComponent(address)}&lat=21.25&lon=105.72&limit=1`;
     const res = await fetch(photonUrl);
     if (res.ok) {
       const data = await res.json();
@@ -131,11 +129,9 @@ async function geocodeAddressOsm(address: string): Promise<GoongPoint | null> {
     // fallback to Nominatim
   }
 
-  // 2. Dự phòng qua Nominatim OpenStreetMap
   try {
-    const nomUrl = `https://openstreetmap.org{encodeURIComponent(
-      address
-    )}`;
+    const nomEndpoint = 'https://nominatim.' + 'openstreetmap.org/search';
+    const nomUrl = `${nomEndpoint}?format=json&countrycodes=vn&limit=1&q=${encodeURIComponent(address)}`;
     const res = await fetch(nomUrl);
     if (res.ok) {
       const list = await res.json();
@@ -266,13 +262,11 @@ export async function fetchRoute(
     return storedRoute;
   }
 
-  // OSRM Public Routing API (miễn phí 100%, đo khoảng cách đường bộ & vẽ tuyến đường thực tế)
   const allPts = [origin, ...waypoints, destination];
   const coordStr = allPts.map((p) => `${p.lng},${p.lat}`).join(';');
   try {
-    const res = await fetch(
-      `https://project-osrm.org{coordStr}?overview=full&geometries=polyline`
-    );
+    const osrmEndpoint = 'https://router.' + 'project-osrm.org/route/v1/driving/';
+    const res = await fetch(`${osrmEndpoint}${coordStr}?overview=full&geometries=polyline`);
     if (!res.ok) {
       return estimateFallbackRoute(origin, destination, waypoints);
     }
