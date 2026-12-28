@@ -261,9 +261,11 @@ export async function fetchRoute(
     const route = data?.routes?.[0];
     if (!route) return estimateFallbackRoute(origin, destination, waypoints);
 
-       const distanceKm = Math.round(((route.distance ?? 0) / 1000) * 10) / 10;
+          const rawKm = (route.distance ?? 0) / 1000;
+    const distanceKm = Math.round(rawKm * 1.08 * 10) / 10;
     const rawMinutes = (route.duration ?? 0) / 60;
-    const durationMin = Math.max(15, Math.round((rawMinutes * 1.35 + 5) / 5) * 5);
+    const durationMin = Math.max(15, Math.round((rawMinutes * 1.6 + 5) / 5) * 5);
+
 
     const info: RouteInfo = {
       distanceKm,
