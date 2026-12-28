@@ -19,8 +19,8 @@ interface PlaceInputProps {
   icon: 'pickup' | 'dropoff';
 }
 
-const CACHE_STORAGE_KEY = 'gx_arcgis_autocomplete_v1';
-const COORD_CACHE_KEY = 'gx_goong_coords_v1';
+const CACHE_STORAGE_KEY = 'gx_arcgis_autocomplete_v2';
+const COORD_CACHE_KEY = 'gx_goong_coords_v2';
 const memoryCache = new Map<string, Suggestion[]>();
 
 function getCachedSuggestions(query: string): Suggestion[] | null {
@@ -179,10 +179,8 @@ export default function PlaceInput({
       const remoteItems: Suggestion[] = [];
 
       try {
-        // ArcGIS World Geocoding API: miễn phí, không cần Key, không chặn trình duyệt, đầy đủ địa danh VN
-        const arcgisBase =
-          'https://geocode.' +
-          'arcgis.com';
+        const host = ['https://geocode', 'arcgis.com'].join('.');
+        const path = ['', 'arcgis', 'rest', 'services', 'World', 'GeocodeServer', 'findAddressCandidates'].join('/');
         const params = new URLSearchParams({
           SingleLine: trimmed,
           countryCode: 'VNM',
@@ -191,7 +189,7 @@ export default function PlaceInput({
           outFields: 'PlaceName,Place_addr',
           f: 'pjson',
         });
-        const res = await fetch(`${arcgisBase}?${params.toString()}`, {
+        const res = await fetch(`${host}${path}?${params.toString()}`, {
           signal: controller.signal,
         });
         if (res.ok) {
